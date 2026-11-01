@@ -143,6 +143,16 @@ class AnalysisSettings(BaseModel):
     count_stationary: bool = Field(
         False, description="Also count vehicles that never move (parked cars); off = moving traffic only")
     time_bin_seconds: int = Field(60, ge=1, le=86400)
+    plate_recognition: bool = Field(
+        False, description="Read number plates of counted vehicles (ANPR). Vehicles whose plate is missed or "
+                           "unsure are kept with a snapshot for manual entry")
+    plate_format: Literal["uk", "any"] = Field(
+        "uk", description="uk: check UK formats, fix look-alike characters and tell front (white) from rear "
+                          "(yellow) plates; any: accept any text")
+    plate_min_confidence: float = Field(0.6, ge=0.0, le=1.0,
+                                        description="Below this a read plate is marked for review")
+    towards_camera: Literal["in", "out"] = Field(
+        "in", description="A vehicle coming towards the camera is entering (in) or leaving (out) the site")
     generate_annotated_video: bool = False
     annotated_video_layout: Literal["overlay", "pipeline"] = "overlay"
 
@@ -195,6 +205,23 @@ class AnalysisOut(ORM):
 
 class AnalysisResults(AnalysisOut):
     summary: dict[str, Any] | None
+
+
+class PlateUpdate(BaseModel):
+    manual_plate: str | None = Field(None, max_length=16,
+                                     description="Plate typed in by a person; empty or null clears it")
+
+    @field_validator("manual_plate")
+    @classmethod
+    def _plate(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = re.sub(r"[^A-Za-z0-9]", "", v).upper()
+        if v.strip() and not cleaned:
+            raise ValueError("a plate needs letters or digits")
+        if len(cleaned) > 10:
+            raise ValueError("a plate has at most 10 letters and digits")
+        return cleaned or None
 
 
 # ----------------------------------------------------------------- batches

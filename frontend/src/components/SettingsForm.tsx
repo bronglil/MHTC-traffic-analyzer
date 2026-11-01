@@ -24,6 +24,10 @@ export const DEFAULT_SETTINGS: AnalysisSettings = {
   end_seconds: null,
   image_size: 640,
   speed: "balanced",
+  plate_recognition: false,
+  plate_format: "uk",
+  plate_min_confidence: 0.6,
+  towards_camera: "in",
 };
 
 /** Processing speed presets (backend: app/pipeline/speed.py). Speed-ups are typical, measured on CPU. */
@@ -246,6 +250,44 @@ export default function SettingsForm({ settings, setSettings, meta, video }: {
           <span className="block text-xs text-ink-3">Off: only vehicles that move through a road are counted</span>
         </span>
       </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={!!settings.plate_recognition} aria-label="Read number plates"
+          onChange={(e) => set("plate_recognition", e.target.checked)} />
+        <span>
+          Read number plates (ANPR)
+          <span className="block text-xs text-ink-3">
+            Vehicles whose plate can't be read are kept with a picture so you can type the plate in
+          </span>
+        </span>
+      </label>
+      {settings.plate_recognition && (
+        <div className="ml-6 grid gap-3 text-sm sm:grid-cols-3">
+          <Field label="Vehicles coming towards the camera are">
+            <select className="input" value={settings.towards_camera ?? "in"} aria-label="Vehicles coming towards the camera are"
+              onChange={(e) => set("towards_camera", e.target.value as "in" | "out")}>
+              <option value="in">Entering the site</option>
+              <option value="out">Leaving the site</option>
+            </select>
+          </Field>
+          <Field label="Plate format">
+            <select className="input" value={settings.plate_format ?? "uk"}
+              onChange={(e) => set("plate_format", e.target.value as "uk" | "any")}>
+              <option value="uk">UK (front white / rear yellow)</option>
+              <option value="any">Any country</option>
+            </select>
+          </Field>
+          <Field label={`Check plates below ${Math.round((settings.plate_min_confidence ?? 0.6) * 100)}% sure`}>
+            <input type="range" min={0.3} max={0.95} step={0.05} className="w-full"
+              value={settings.plate_min_confidence ?? 0.6}
+              onChange={(e) => set("plate_min_confidence", Number(e.target.value))} />
+          </Field>
+          {(settings.speed === "fast" || settings.speed === "fastest") && (
+            <p className="text-xs text-amber-700 sm:col-span-3">
+              Fast speeds look at fewer frames, so fewer plates are read. Use Accurate or Balanced for ANPR.
+            </p>
+          )}
+        </div>
+      )}
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={settings.generate_annotated_video}
           onChange={(e) => set("generate_annotated_video", e.target.checked)} />

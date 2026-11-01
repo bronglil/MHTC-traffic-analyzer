@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -15,10 +16,11 @@ from app.api.videos import get_video_or_404
 from app.colors import REGION_COLORS
 from app.config import get_settings
 from app.db import get_db, get_sessionmaker
-from app.models import Analysis, Region, Video, line_dict, movement_dict, zone_dict
+from app.models import Analysis, PlateRecord, Region, Video, line_dict, movement_dict, plate_dict, zone_dict
 from app.pipeline.annotate import STAGES
+from app.pipeline.plates import PLATE_STATUSES, plate_summary
 from app.reporting import exporters
-from app.schemas import AnalysisOut, AnalysisResults, AnalysisSettings
+from app.schemas import AnalysisOut, AnalysisResults, AnalysisSettings, PlateUpdate
 
 router = APIRouter(tags=["analyses"])
 
@@ -122,6 +124,77 @@ def list_vehicle_counts(
             "movements": [movement_dict(r) for r in a.movements][:limit]}
 
 
+PlateFilter = Literal["all", "needs_check", "read", "review", "missed", "manual"]
+
+
+def _plate_out(analysis_id: str, r: PlateRecord) -> dict:
+    d = plate_dict(r)
+    base = f"/api/analyses/{analysis_id}/plates/{r.track_id}"
+    d["snapshot_url"] = f"{base}/snapshot.jpg" if r.has_snapshot else None
+    d["plate_image_url"] = f"{base}/plate.jpg" if r.has_plate_image else None
+    return d
+
+
+def _plate_matches(r: PlateRecord, status_filter: str) -> bool:
+    if status_filter == "all":
+        return True
+    if status_filter == "manual":
+        return bool(r.manual_plate)
+    if status_filter == "needs_check":  # what a person still has to look at
+        return r.status != "read" and not r.manual_plate
+    return r.status == status_filter and not r.manual_plate
+
+
+@router.get("/api/analyses/{analysis_id}/plates")
+def list_plates(
+    analysis_id: str,
+    status_filter: PlateFilter = Query("all", alias="status"),
+    limit: int = Query(200, ge=1, le=5000),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Number plates of counted vehicles, with snapshot links for checking / typing in missed ones."""
+    a = _get(analysis_id, db)
+    rows = [r for r in a.plates if _plate_matches(r, status_filter)]
+    return {
+        "enabled": bool(a.config.get("plate_recognition")),
+        "summary": plate_summary(plate_dict(r) for r in a.plates),
+        "total": len(rows),
+        "items": [_plate_out(analysis_id, r) for r in rows[offset: offset + limit]],
+    }
+
+
+def _get_plate(analysis_id: str, track_id: int, db: Session) -> PlateRecord:
+    r = db.execute(select(PlateRecord).where(PlateRecord.analysis_id == analysis_id,
+                                             PlateRecord.track_id == track_id)).scalar_one_or_none()
+    if r is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No plate record for this vehicle")
+    return r
+
+
+@router.patch("/api/analyses/{analysis_id}/plates/{track_id}")
+def update_plate(analysis_id: str, track_id: int, body: PlateUpdate, db: Session = Depends(get_db)) -> dict:
+    """Type in (or clear) the plate of a vehicle after looking at its snapshot."""
+    _get(analysis_id, db)
+    r = _get_plate(analysis_id, track_id, db)
+    r.manual_plate = body.manual_plate
+    r.reviewed_at = datetime.now(UTC) if body.manual_plate else None
+    db.commit()
+    return _plate_out(analysis_id, r)
+
+
+@router.get("/api/analyses/{analysis_id}/plates/{track_id}/{kind}.jpg")
+def plate_image(analysis_id: str, track_id: int, kind: Literal["snapshot", "plate"],
+                db: Session = Depends(get_db)) -> FileResponse:
+    _get(analysis_id, db)
+    _get_plate(analysis_id, track_id, db)
+    name = f"{track_id}.jpg" if kind == "snapshot" else f"{track_id}_plate.jpg"
+    f = get_settings().output_dir / analysis_id / "plates" / name
+    if not f.exists():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No image for this vehicle")
+    return FileResponse(f, media_type="image/jpeg")
+
+
 def meta(a: Analysis) -> dict:
     return {
         "analysis_id": a.id,
@@ -135,6 +208,7 @@ def meta(a: Analysis) -> dict:
         "time_bin_seconds": a.config.get("time_bin_seconds"),
         "count_rule": a.config.get("count_rule"),
         "speed": a.config.get("speed"),
+        "plate_recognition": bool(a.config.get("plate_recognition")),
         "processing": (a.summary or {}).get("processing"),
         "regions": [{"id": r["id"], "name": r["name"], "kind": r["kind"], "role": r.get("role")}
                     for r in a.config.get("regions", [])],
@@ -153,17 +227,25 @@ def export(
     zones = [zone_dict(r) for r in a.zone_counts]
     lines = [line_dict(r) for r in a.line_crossings]
     moves = [movement_dict(r) for r in a.movements]
+    plates = [plate_dict(r) for r in a.plates] if a.config.get("plate_recognition") else None
+    if plates is not None:
+        # Every event row carries its vehicle's plate (typed-in plates win over machine reads).
+        by_track = {p["track_id"]: p for p in plates}
+        for row in (*zones, *lines, *moves):
+            p = by_track.get(row["track_id"])
+            row["plate"] = p["final_plate"] if p else None
+            row["site_direction"] = p["site_direction"] if p else None
     stem = f"{Path(a.video.original_name).stem}_{a.id[:8]}"
     info = meta(a)
     if format == "json":
-        body, mime, ext = exporters.to_json(info, a.summary, zones, lines, moves), "application/json", "json"
+        body, mime, ext = exporters.to_json(info, a.summary, zones, lines, moves, plates), "application/json", "json"
     elif format == "xlsx":
-        body = exporters.to_xlsx(info, a.summary, zones, lines, moves)
+        body = exporters.to_xlsx(info, a.summary, zones, lines, moves, plates)
         mime, ext = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"
     elif format == "csv_bundle":
-        body, mime, ext = exporters.to_csv_zip(info, a.summary, zones, lines, moves), "application/zip", "zip"
+        body, mime, ext = exporters.to_csv_zip(info, a.summary, zones, lines, moves, plates), "application/zip", "zip"
     else:
-        body, mime, ext = exporters.to_csv(zones), "text/csv", "csv"
+        body, mime, ext = exporters.to_csv(zones, plates is not None), "text/csv", "csv"
     return Response(body, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{stem}.{ext}"'})
 
 

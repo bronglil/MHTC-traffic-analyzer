@@ -655,6 +655,10 @@ class TrafficAnalyzer:
         """Provisional per-zone/line totals including still-active tracks."""
         return {k: v["total"] for k, v in self.live_breakdown().items() if not k.startswith("mv:")}
 
+    def canonical_id(self, track_id: int) -> int:
+        """The track id a tracker id was re-linked to (after an occlusion), else itself."""
+        return self._alias.get(track_id, track_id)
+
     def active_track_type(self, track_id: int) -> str | None:
         st = self._tracks.get(self._alias.get(track_id, track_id))
         return st.vehicle_type if st and st.hits else None

@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -113,6 +113,9 @@ class Analysis(Base):
     movements: Mapped[list[MovementRecord]] = relationship(
         cascade="all, delete-orphan", order_by="MovementRecord.start_time"
     )
+    plates: Mapped[list[PlateRecord]] = relationship(
+        cascade="all, delete-orphan", order_by="PlateRecord.first_time"
+    )
 
 
 class ZoneCountRecord(Base):
@@ -169,6 +172,51 @@ class MovementRecord(Base):
     end_frame: Mapped[int] = mapped_column(Integer)
     start_time: Mapped[float] = mapped_column(Float)
     end_time: Mapped[float] = mapped_column(Float)
+
+
+class PlateRecord(Base):
+    """Number plate of one counted vehicle (when plate recognition was switched on)."""
+
+    __tablename__ = "plates"
+    __table_args__ = (Index("ix_plates_analysis_track", "analysis_id", "track_id", unique=True),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    analysis_id: Mapped[str] = mapped_column(ForeignKey("analyses.id", ondelete="CASCADE"))
+    track_id: Mapped[int] = mapped_column(Integer)
+    vehicle_type: Mapped[str] = mapped_column(String(32))
+    first_time: Mapped[float] = mapped_column(Float)
+    last_time: Mapped[float] = mapped_column(Float)
+    areas: Mapped[list[str]] = mapped_column(JSON, default=list)
+    plate: Mapped[str | None] = mapped_column(String(16), nullable=True)  # as read by the machine
+    confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    status: Mapped[str] = mapped_column(String(16))  # read | review | missed
+    valid_format: Mapped[bool] = mapped_column(Boolean, default=False)
+    reads: Mapped[int] = mapped_column(Integer, default=0)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    candidates: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    view: Mapped[str | None] = mapped_column(String(8), nullable=True)  # front | rear
+    view_source: Mapped[str | None] = mapped_column(String(16), nullable=True)  # plate colour | movement
+    movement: Mapped[str | None] = mapped_column(String(8), nullable=True)  # towards | away (camera)
+    reversing: Mapped[bool] = mapped_column(Boolean, default=False)
+    site_direction: Mapped[str | None] = mapped_column(String(8), nullable=True)  # in | out
+    has_snapshot: Mapped[bool] = mapped_column(Boolean, default=False)
+    has_plate_image: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Typed in by a person checking the snapshot; overrides `plate` everywhere.
+    manual_plate: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+PLATE_FIELDS = [
+    "track_id", "vehicle_type", "first_time", "last_time", "areas", "plate", "confidence", "status",
+    "valid_format", "reads", "attempts", "candidates", "view", "view_source", "movement", "reversing",
+    "site_direction", "has_snapshot", "has_plate_image", "manual_plate",
+]
+
+
+def plate_dict(r: PlateRecord) -> dict[str, Any]:
+    d = {f: getattr(r, f) for f in PLATE_FIELDS}
+    d["final_plate"] = r.manual_plate or r.plate
+    return d
 
 
 ZONE_FIELDS = [

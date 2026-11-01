@@ -107,6 +107,52 @@ export interface AnalysisSettings {
   end_seconds?: number | null;
   image_size?: 640 | 960 | 1280 | 1920 | null; // null = from the video's width
   speed?: Speed;
+  plate_recognition?: boolean;
+  plate_format?: "uk" | "any";
+  plate_min_confidence?: number;
+  towards_camera?: "in" | "out"; // a vehicle coming towards the camera enters (in) or leaves (out) the site
+}
+
+export type PlateStatus = "read" | "review" | "missed";
+export type PlateFilter = "all" | "needs_check" | PlateStatus | "manual";
+
+export interface PlateSummary {
+  total: number;
+  by_status: Partial<Record<PlateStatus | "manual", number>>;
+  by_site_direction: Partial<Record<"in" | "out" | "unknown", number>>;
+  reversing: number;
+}
+
+/** Number plate of one counted vehicle. */
+export interface PlateRecord {
+  track_id: number;
+  vehicle_type: string;
+  first_time: number;
+  last_time: number;
+  areas: string[];
+  plate: string | null; // machine read
+  manual_plate: string | null; // typed in by a person
+  final_plate: string | null;
+  confidence: number;
+  status: PlateStatus;
+  valid_format: boolean;
+  reads: number;
+  attempts: number;
+  candidates: { plate: string; reads: number; score: number }[];
+  view: "front" | "rear" | null;
+  view_source: "plate colour" | "movement" | null;
+  movement: "towards" | "away" | null;
+  reversing: boolean;
+  site_direction: "in" | "out" | null;
+  snapshot_url: string | null;
+  plate_image_url: string | null;
+}
+
+export interface PlateListing {
+  enabled: boolean;
+  summary: PlateSummary;
+  total: number;
+  items: PlateRecord[];
 }
 
 export interface StageSnapshot {
@@ -147,6 +193,7 @@ export interface Summary {
   processing?: { speed: Speed; frame_stride: number; analysed_fps: number; image_size: number;
     sliced_detection: boolean; tracker: string };
   movements?: { from: string; to: string; total: number; by_type: Record<string, number> }[];
+  plates?: PlateSummary;
 }
 
 export interface LiveEntry {
@@ -260,6 +307,10 @@ export const api = {
   cancelAnalysis: (id: string) => request<Analysis>(`/api/analyses/${id}/cancel`, { method: "POST" }),
   deleteAnalysis: (id: string) => request<void>(`/api/analyses/${id}`, { method: "DELETE" }),
   exportUrl: (id: string, format: "csv" | "csv_bundle" | "xlsx" | "json") => `/api/analyses/${id}/export?format=${format}`,
+  plates: (id: string, status: PlateFilter = "all", limit = 500, offset = 0) =>
+    request<PlateListing>(`/api/analyses/${id}/plates?status=${status}&limit=${limit}&offset=${offset}`),
+  setPlate: (id: string, trackId: number, manualPlate: string | null) =>
+    request<PlateRecord>(`/api/analyses/${id}/plates/${trackId}`, json("PATCH", { manual_plate: manualPlate })),
   annotatedVideoUrl: (id: string, download = false) =>
     `/api/analyses/${id}/annotated-video${download ? "?download=true" : ""}`,
 
@@ -286,6 +337,12 @@ export function formatDuration(seconds: number): string {
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`;
+}
+
+/** Display form of a compact plate: the current UK format gets its space (AB12 CDE). */
+export function formatPlate(p: string | null | undefined): string {
+  if (!p) return "";
+  return /^[A-Z]{2}[0-9]{2}[A-Z]{3}$/.test(p) ? `${p.slice(0, 4)} ${p.slice(4)}` : p;
 }
 
 export function formatBytes(n: number): string {

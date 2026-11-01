@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { SimpleBars, StackedBars, TimeColumns, presentTypes } from "../components/Charts";
 import CountsDrawer from "../components/CountsDrawer";
 import PipelineStages from "../components/PipelineStages";
+import PlatesPanel from "../components/PlatesPanel";
 import { SPEED_LABELS } from "../components/SettingsForm";
 import StatusBadge from "../components/StatusBadge";
 import { countEntries } from "../lib/counts";
@@ -189,7 +190,7 @@ function Tile({ label, value, sub }: { label: string; value: number | string; su
   );
 }
 
-type TabKey = "overview" | "types" | "directions" | "time" | "vehicles" | "lines" | "movements" | "video";
+type TabKey = "overview" | "types" | "directions" | "time" | "vehicles" | "lines" | "movements" | "plates" | "video";
 
 /** Results in tabs, with area and vehicle-type filters that apply to every tab. */
 function Dashboard({ analysis, summary }: { analysis: Analysis; summary: Summary }) {
@@ -219,6 +220,7 @@ function Dashboard({ analysis, summary }: { analysis: Analysis; summary: Summary
     { key: "vehicles", label: "Counted vehicles", show: !noResults },
     { key: "lines", label: "Counting lines", show: summary.lines.length > 0 },
     { key: "movements", label: "Movements", show: movements.length > 0 },
+    { key: "plates", label: plateTabLabel(summary), show: !!analysis.config.plate_recognition },
     { key: "video", label: "Annotated video", show: analysis.has_annotated_video },
   ];
   const sources = [
@@ -376,6 +378,11 @@ function Dashboard({ analysis, summary }: { analysis: Analysis; summary: Summary
         </section>
       )}
 
+      {tab === "plates" && (
+        <PlatesPanel analysisId={analysis.id}
+          keep={(p) => keepType(p.vehicle_type) && (!areaFilter || p.areas.includes(areaFilter.split(":").slice(1).join(":")))} />
+      )}
+
       {tab === "video" && analysis.has_annotated_video && (
         <section className="card p-4">
           <video src={api.annotatedVideoUrl(analysis.id)} controls className="max-h-[560px] w-full rounded-lg bg-black" />
@@ -383,6 +390,12 @@ function Dashboard({ analysis, summary }: { analysis: Analysis; summary: Summary
       )}
     </div>
   );
+}
+
+function plateTabLabel(summary: Summary): string {
+  const s = summary.plates?.by_status;
+  const todo = (s?.review ?? 0) + (s?.missed ?? 0);
+  return todo ? `Number plates (${todo} to check)` : "Number plates";
 }
 
 function SummaryTable({ rows }: { rows: { name: string; total: number; by_type: Record<string, number> }[] }) {

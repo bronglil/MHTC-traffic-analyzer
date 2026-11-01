@@ -17,6 +17,10 @@ RUN mkdir -p /opt/models && cd /opt/models \
     && YOLO_CONFIG_DIR=/tmp python -c "from ultralytics import YOLO; YOLO('yolo11n.pt')" \
     && ls -la /opt/models
 
+# Bake the number plate (ANPR) detector + OCR models in as well (~11 MB, ONNX).
+RUN python -c "from fast_alpr import ALPR; ALPR(ocr_device='cpu')" \
+    && ls -la ~/.cache/fast-plate-ocr ~/.cache/open-image-models 2>/dev/null || true
+
 COPY app ./app
 ENV TV_DATA_DIR=/data \
     TV_MODEL_PATH=/opt/models/yolo11n.pt \

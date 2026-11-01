@@ -1,7 +1,8 @@
 """End-to-end analysis pipeline:
 
 Video -> Frame extraction -> Detection -> Tracking -> Classification
-      -> ROI / whole-frame analysis -> Counting & direction -> Results
+      -> ROI / whole-frame analysis -> Counting & direction
+      (-> number plates, optional) -> Results
       (-> live stage previews, annotated / pipeline video)
 """
 
@@ -21,6 +22,7 @@ from app.pipeline.detector import Detector, MotionDetector
 from app.pipeline.enhance import LowLightEnhancer
 from app.pipeline.frames import iter_frames, probe
 from app.pipeline.motion import base_changed, to_gray
+from app.pipeline.plates import PlateRecognizer
 from app.pipeline.tracker import Tracker
 
 
@@ -66,6 +68,7 @@ class PipelineResult:
     frames_processed: int
     duration_seconds: float
     elapsed_seconds: float
+    plates: list[dict[str, Any]] = field(default_factory=list)  # one per counted vehicle when ANPR is on
 
 
 class AnalysisCancelled(Exception):
@@ -111,6 +114,7 @@ def run_pipeline(
     refiner: ClassRefiner | None = None,
     on_stages: StageCallback | None = None,
     stage_interval: float = 1.0,
+    plates: PlateRecognizer | None = None,
 ) -> PipelineResult:
     info = probe(video_path)
     zones, lines = build_specs(config.regions, info.width, info.height, config.include_whole_frame)
@@ -159,6 +163,8 @@ def run_pipeline(
             tracked = tracker.update(detections, frame.image)         # Tracking
             classified = refiner.refine(tracked, frame.image)         # Classification
             analyzer.update(frame.index, frame.timestamp, classified)  # ROI analysis + counting
+            if plates is not None:                                     # Number plates (full-res crops)
+                plates.observe(frame.timestamp, classified, frame.image, analyzer.canonical_id)
             gray = to_gray(frame.image)
             if prev_gray is not None:
                 for obj in classified:
@@ -192,10 +198,14 @@ def run_pipeline(
     analyzer.finish()
     if on_progress:
         on_progress(1.0, (end_f or start_f + processed) - 1, analyzer.live_breakdown())
+    zone_counts = [asdict(c) for c in analyzer.zone_counts]
+    line_crossings = [asdict(c) for c in analyzer.line_crossings]
+    movements = [asdict(m) for m in analyzer.movements]
     return PipelineResult(
-        zone_counts=[asdict(c) for c in analyzer.zone_counts],
-        line_crossings=[asdict(c) for c in analyzer.line_crossings],
-        movements=[asdict(m) for m in analyzer.movements],
+        zone_counts=zone_counts,
+        line_crossings=line_crossings,
+        movements=movements,
+        plates=plates.finalize(zone_counts, line_crossings, movements) if plates is not None else [],
         frames_processed=processed,
         duration_seconds=info.duration,
         elapsed_seconds=time.monotonic() - started,

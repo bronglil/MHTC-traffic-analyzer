@@ -30,10 +30,11 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_engine, get_sessionmaker, init_db
-from app.models import Analysis, LineCrossingRecord, MovementRecord, Video, ZoneCountRecord
+from app.models import Analysis, LineCrossingRecord, MovementRecord, PlateRecord, Video, ZoneCountRecord
 from app.pipeline.classifier import ClassRefiner, create_refiner
 from app.pipeline.detector import Detector, MotionDetector, YoloDetector
 from app.pipeline.engine import AnalysisCancelled, PipelineConfig, RegionDef, run_pipeline
+from app.pipeline.plates import FastAlprReader, PlateReader, PlateRecognizer, plate_summary
 from app.pipeline.speed import plan as speed_plan
 from app.pipeline.tracker import create_tracker
 from app.reporting.aggregate import summarize
@@ -92,8 +93,23 @@ def default_refiner_factory(mode: str, frame_height: int, classifier_model: str 
     return create_refiner(mode, frame_height, resolve_model(classifier_model) if classifier_model else None, device)
 
 
+_plate_reader: PlateReader | None = None
+
+
+def default_plate_reader_factory() -> PlateReader:
+    global _plate_reader
+    if _plate_reader is None:  # loading the ONNX models takes a moment; keep them between jobs
+        _plate_reader = FastAlprReader()
+    return _plate_reader
+
+
 detector_factory = default_detector_factory
 refiner_factory = default_refiner_factory
+plate_reader_factory = default_plate_reader_factory
+
+
+def plate_dir(analysis_id: str) -> Path:
+    return get_settings().output_dir / analysis_id / "plates"
 
 
 def stage_dir(analysis_id: str) -> Path:
@@ -270,9 +286,18 @@ def process(analysis_id: str) -> None:
         tracker = create_tracker(tracker_kind, fps / max(1, pipeline_cfg.frame_stride), confidence, speed.buffer)
         refiner = refiner_factory(classification, height, cfg.get("classifier_model") or settings.classifier_model,
                                   settings.device)
+        plates = None
+        if cfg.get("plate_recognition"):
+            plates = PlateRecognizer(
+                plate_reader_factory(), plate_dir(analysis_id), (width, height),
+                plate_format=cfg.get("plate_format", "uk"),
+                min_confidence=float(cfg.get("plate_min_confidence", 0.6)),
+                towards_camera=cfg.get("towards_camera", "in"),
+                min_vehicle_width=settings.plate_min_vehicle_px,
+            )
         result = run_pipeline(
             video_path, pipeline_cfg, detector, tracker, on_progress, should_cancel,
-            refiner=refiner,
+            refiner=refiner, plates=plates,
             on_stages=lambda stages, fi, ts: _write_stages(analysis_id, stages, fi, ts),
         )
         if annotated_path and annotated_path.exists():
@@ -283,11 +308,14 @@ def process(analysis_id: str) -> None:
         summary["video_duration_seconds"] = result.duration_seconds
         summary["processing_seconds"] = round(result.elapsed_seconds, 2)
         summary["processing"] = processing
+        if plates is not None:
+            summary["plates"] = plate_summary(result.plates)
         with SessionLocal() as db:
             job = db.get(Analysis, analysis_id)
             db.add_all(ZoneCountRecord(analysis_id=analysis_id, **c) for c in result.zone_counts)
             db.add_all(LineCrossingRecord(analysis_id=analysis_id, **c) for c in result.line_crossings)
             db.add_all(MovementRecord(analysis_id=analysis_id, **m) for m in result.movements)
+            db.add_all(PlateRecord(analysis_id=analysis_id, **p) for p in result.plates)
             job.summary = summary
             job.status = "completed"
             job.progress = 1.0
@@ -296,6 +324,10 @@ def process(analysis_id: str) -> None:
                 f"Counted {len(result.zone_counts)} area events, "
                 f"{len(result.line_crossings)} line crossings, {len(result.movements)} movements"
             )
+            if plates is not None:
+                ps = summary["plates"]["by_status"]
+                job.message += (f"; plates read {ps.get('read', 0)}, to check {ps.get('review', 0)}, "
+                                f"missed {ps.get('missed', 0)}")
             job.annotated_video_path = str(annotated_path) if annotated_path and annotated_path.exists() else None
             job.finished_at = datetime.now(UTC)
             db.commit()

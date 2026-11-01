@@ -22,6 +22,26 @@ ZONE_COLUMNS = [
 LINE_COLUMNS = ["line_id", "line_name", "track_id", "vehicle_type", "direction", "time", "frame"]
 MOVEMENT_COLUMNS = ["from_name", "to_name", "track_id", "vehicle_type", "start_time", "end_time",
                     "start_frame", "end_frame"]
+# Added to the event tables when plate recognition was on.
+PLATE_EXTRA_COLUMNS = ["plate", "site_direction"]
+PLATE_COLUMNS = ["track_id", "vehicle_type", "first_time", "last_time", "areas", "final_plate", "status",
+                 "plate", "manual_plate", "confidence", "reads", "valid_format", "view", "view_source", "movement",
+                 "reversing", "site_direction", "candidates"]
+
+
+def _with_plates(columns: Sequence[str], plates) -> list[str]:
+    return [*columns, *PLATE_EXTRA_COLUMNS] if plates is not None else list(columns)
+
+
+def _plate_rows(plates) -> list[list[Any]]:
+    rows = []
+    for p in plates:
+        r = dict(p)
+        r["areas"] = "; ".join(p.get("areas") or [])
+        r["candidates"] = "; ".join(f"{c['plate']} ({c['reads']})" for c in p.get("candidates") or [])
+        r["status"] = "manual" if p.get("manual_plate") else p["status"]
+        rows.append([r.get(c) for c in PLATE_COLUMNS])
+    return rows
 
 
 def _summary_tables(summary: Mapping[str, Any]) -> dict[str, tuple[list[str], list[list[Any]]]]:
@@ -61,33 +81,43 @@ def _records(records: Sequence[Mapping[str, Any]], columns: Sequence[str]) -> li
     return [[r.get(c) for c in columns] for r in records]
 
 
-def to_json(meta: Mapping[str, Any], summary: Mapping[str, Any], zone_counts, line_crossings, movements=()) -> bytes:
+def to_json(meta: Mapping[str, Any], summary: Mapping[str, Any], zone_counts, line_crossings, movements=(),
+            plates=None) -> bytes:
+    body = {"analysis": meta, "summary": summary, "zone_counts": list(zone_counts),
+            "line_crossings": list(line_crossings), "movements": list(movements)}
+    if plates is not None:
+        body["plates"] = list(plates)
     return json.dumps(
-        {"analysis": meta, "summary": summary, "zone_counts": list(zone_counts), "line_crossings": list(line_crossings),
-         "movements": list(movements)},
+        body,
         indent=2,
         default=str,
     ).encode()
 
 
-def to_csv_zip(meta: Mapping[str, Any], summary: Mapping[str, Any], zone_counts, line_crossings, movements=()) -> bytes:
+def to_csv_zip(meta: Mapping[str, Any], summary: Mapping[str, Any], zone_counts, line_crossings, movements=(),
+               plates=None) -> bytes:
     """A zip of CSVs, one per table (a single CSV cannot hold several tables)."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for title, (cols, rows) in _summary_tables(summary).items():
             zf.writestr(re.sub(r"[^a-z0-9]+", "_", title.lower()).strip("_") + ".csv", _csv(cols, rows))
-        zf.writestr("vehicle_counts.csv", _csv(ZONE_COLUMNS, _records(zone_counts, ZONE_COLUMNS)))
-        zf.writestr("line_crossings.csv", _csv(LINE_COLUMNS, _records(line_crossings, LINE_COLUMNS)))
-        zf.writestr("movement_events.csv", _csv(MOVEMENT_COLUMNS, _records(list(movements), MOVEMENT_COLUMNS)))
+        zc, lc, mc = (_with_plates(c, plates) for c in (ZONE_COLUMNS, LINE_COLUMNS, MOVEMENT_COLUMNS))
+        zf.writestr("vehicle_counts.csv", _csv(zc, _records(zone_counts, zc)))
+        zf.writestr("line_crossings.csv", _csv(lc, _records(line_crossings, lc)))
+        zf.writestr("movement_events.csv", _csv(mc, _records(list(movements), mc)))
+        if plates is not None:
+            zf.writestr("number_plates.csv", _csv(PLATE_COLUMNS, _plate_rows(plates)))
     return buf.getvalue()
 
 
-def to_csv(zone_counts) -> bytes:
+def to_csv(zone_counts, with_plates: bool = False) -> bytes:
     """Single flat CSV of every unique vehicle-per-area count."""
-    return _csv(ZONE_COLUMNS, _records(list(zone_counts), ZONE_COLUMNS)).encode()
+    cols = _with_plates(ZONE_COLUMNS, [] if with_plates else None)
+    return _csv(cols, _records(list(zone_counts), cols)).encode()
 
 
-def to_xlsx(meta: Mapping[str, Any], summary: Mapping[str, Any], zone_counts, line_crossings, movements=()) -> bytes:
+def to_xlsx(meta: Mapping[str, Any], summary: Mapping[str, Any], zone_counts, line_crossings, movements=(),
+            plates=None) -> bytes:
     wb = Workbook()
     info = wb.active
     info.title = "Analysis"
@@ -109,9 +139,12 @@ def to_xlsx(meta: Mapping[str, Any], summary: Mapping[str, Any], zone_counts, li
 
     for title, (cols, rows) in _summary_tables(summary).items():
         sheet(title, cols, rows)
-    sheet("Vehicle counts", ZONE_COLUMNS, _records(list(zone_counts), ZONE_COLUMNS))
-    sheet("Line crossing events", LINE_COLUMNS, _records(list(line_crossings), LINE_COLUMNS))
-    sheet("Movement events", MOVEMENT_COLUMNS, _records(list(movements), MOVEMENT_COLUMNS))
+    zc, lc, mc = (_with_plates(c, plates) for c in (ZONE_COLUMNS, LINE_COLUMNS, MOVEMENT_COLUMNS))
+    sheet("Vehicle counts", zc, _records(list(zone_counts), zc))
+    sheet("Line crossing events", lc, _records(list(line_crossings), lc))
+    sheet("Movement events", mc, _records(list(movements), mc))
+    if plates is not None:
+        sheet("Number plates", PLATE_COLUMNS, _plate_rows(plates))
 
     buf = io.BytesIO()
     wb.save(buf)

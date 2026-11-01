@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     default_tracker: str = "bytetrack"
     # Optional YOLO classification model (classes e.g. car/lgv1/lgv2/truck/bus...)
     classifier_model: str | None = None
+    # Number plates: vehicles narrower than this (pixels) are not read: their plates are too small.
+    plate_min_vehicle_px: int = 80
 
     # Run a worker thread inside the API process. Disable when running
     # dedicated `python -m app.workers.worker` processes.

@@ -40,6 +40,10 @@ and you can also generate an annotated video.
   lines, Movements, Annotated video), with area and vehicle-type filters that apply to every tab.
 - **Batches**: upload many videos at once (or import them from a folder), draw each one's roads (or
   copy them from another video), then run them all one after another, each with its own report.
+- Optional **number plate recognition (ANPR)** with a review screen: vehicles whose plate was missed
+  or is unsure are shown with a picture so the plate can be typed in by hand. Each vehicle is also
+  marked **front / rear seen**, **towards / away from the camera**, **reversing**, and **entering /
+  leaving the site**. See [Number plates (ANPR)](#number-plates-anpr).
 - **Processing speed** presets (Accurate / Balanced / Fast / Fastest) for hours-long footage.
 
 ## Counting specific roads
@@ -151,6 +155,44 @@ faster:
 - **More workers**: `docker compose up -d --scale worker=2` processes two videos of a batch at once.
   Each worker uses all CPU cores, so more than two rarely helps without a GPU.
 
+## Number plates (ANPR)
+
+Tick **Read number plates (ANPR)** in the analysis settings. It is off by default, so counting-only
+runs are unchanged. For every counted vehicle the plate is read from the **full-resolution** frame
+on many frames of the same track, and the reads are combined by vote. Each vehicle ends up as:
+
+| Status | Meaning | What to do |
+|---|---|---|
+| **Read** | the same plate was read confidently, in a valid UK format | nothing |
+| **Unsure** | something was read, but below *Check plates below N % sure*, or not a UK format | check the picture; ✓ accepts the machine read |
+| **Missed** | no plate could be read (too small, blurred, dirty, hidden) | type the plate from the picture |
+
+The **Number plates** results tab opens on **To check** (Unsure and Missed). Each card shows the
+largest picture of the vehicle seen in the video, the plate crop when one was found, and a box to
+type the plate in. Typed-in plates replace the machine read everywhere: in the results and in every
+export (a `plate` column on each event table, plus a **Number plates** sheet / `number_plates.csv`).
+
+**Front or rear, entering or leaving.** UK front plates are white and rear plates are yellow, so the
+plate colour shows which end of the vehicle the camera saw. Whether the box grows or shrinks (or moves
+down or up the picture) shows whether the vehicle came **towards** or went **away** from the camera.
+Normally the front is seen when it comes towards the camera; if the clues disagree, the vehicle is
+marked **reversing**. Set *Vehicles coming towards the camera are* to **Entering the site** or
+**Leaving the site** for the camera, and every vehicle is marked in or out. This follows the
+direction the vehicle actually moved, so a lorry reversing in still counts as entering. Without a
+readable plate, the view is taken from the movement alone.
+
+Tips:
+
+- Plates need to be roughly **100 px wide or more**. Use a camera close to the entrance and looking
+  along the road; plates are rarely readable on wide overview cameras.
+- Use the **Accurate** or **Balanced** speed: faster presets look at fewer frames per vehicle.
+- *Plate format: Any country* turns off the UK checks and the colour test.
+- Number plates are personal data (UK GDPR). Exports and the `data/outputs/<analysis>/plates/`
+  pictures should be kept only as long as the survey needs them. Deleting an analysis deletes them.
+
+Models: plate detector and OCR from [fast-alpr](https://github.com/ankandrew/fast-alpr) (ONNX, CPU),
+baked into the Docker image (about 11 MB).
+
 ## Processing pipeline
 
 ```text
@@ -161,6 +203,7 @@ Video
   ↓  Vehicle classification    app/pipeline/classifier.py    (size rules | crop classifier)
   ↓  ROI / whole-frame analysis app/analysis/analyzer.py
   ↓  Counting & direction      app/analysis/analyzer.py
+  ↓  Number plates (optional)  app/pipeline/plates.py        (plate detector + OCR, front/rear, in/out)
   ↓  Results                   app/reporting/aggregate.py
   ↓  CSV / XLSX / JSON / video app/reporting/exporters.py, app/pipeline/annotate.py
 ```
@@ -422,6 +465,9 @@ Frontend:
 | `GET` | `/api/analyses/{id}/export?format=csv\|csv_bundle\|xlsx\|json` | Download results |
 | `GET` | `/api/analyses/{id}/annotated-video` | Annotated or pipeline video |
 | `POST` | `/api/analyses/{id}/cancel` | Cancel |
+| `GET` | `/api/analyses/{id}/plates?status=needs_check\|missed\|review\|read\|manual\|all` | Number plates of counted vehicles, with picture links |
+| `PATCH` | `/api/analyses/{id}/plates/{track_id}` | Type in (`{"manual_plate": "AB12CDE"}`) or clear a plate |
+| `GET` | `/api/analyses/{id}/plates/{track_id}/snapshot.jpg`, `/plate.jpg` | Vehicle picture; plate crop |
 | `POST` | `/api/videos/{id}/regions/copy` | Copy another video's areas and lines |
 | `GET/POST` | `/api/videos/import` | List / register files in the import folder (`TV_IMPORT_DIR`) |
 | `POST` | `/api/batches` | Queue many videos with one set of settings (each keeps its own areas) |
