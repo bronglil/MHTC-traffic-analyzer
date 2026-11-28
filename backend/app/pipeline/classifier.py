@@ -31,9 +31,12 @@ from typing import Protocol
 import numpy as np
 
 from app.pipeline.types import TrackedObject
-from app.vehicles import UNSPLIT_VAN, to_vehicle_type
+from app.vehicles import UNSPLIT_HGV, UNSPLIT_VAN, to_vehicle_type
 
-REFINABLE = {"car", UNSPLIT_VAN, "lgv1", "lgv2", "truck"}
+# Classes a refiner may change: cars, vans and goods vehicles look alike to generic
+# detectors. Buses, motorcycles and pedal cycles are left as detected.
+REFINABLE = {"car", UNSPLIT_VAN, "lgv1", "lgv2", UNSPLIT_HGV, "ogv1", "ogv2", "truck"}
+UNSPLIT = {UNSPLIT_VAN: "lgv2", UNSPLIT_HGV: "ogv1", "truck": "ogv1"}
 
 
 class ClassRefiner(Protocol):
@@ -41,17 +44,19 @@ class ClassRefiner(Protocol):
 
 
 class PassThroughRefiner:
-    """Keeps detector classes; only resolves an unsplit "van"."""
+    """Keeps detector classes; only resolves an unsplit van (-> LGV2) or HGV (-> OGV1)."""
 
-    def __init__(self, unsplit_van_default: str = "lgv2") -> None:
-        self.default = unsplit_van_default
+    def __init__(self, unsplit_van_default: str = "lgv2", unsplit_hgv_default: str = "ogv1") -> None:
+        self.defaults = {**UNSPLIT, UNSPLIT_VAN: unsplit_van_default, UNSPLIT_HGV: unsplit_hgv_default,
+                         "truck": unsplit_hgv_default}
 
     def refine(self, objects: list[TrackedObject], image: np.ndarray) -> list[TrackedObject]:
-        return [replace(o, vehicle_type=self.default) if o.vehicle_type == UNSPLIT_VAN else o for o in objects]
+        return [replace(o, vehicle_type=self.defaults[o.vehicle_type]) if o.vehicle_type in self.defaults else o
+                for o in objects]
 
 
 class SizeHeuristicRefiner:
-    """Perspective-normalised size rules for car / LGV1 / LGV2 / truck.
+    """Perspective-normalised size rules for car / LGV1 / LGV2 / OGV1 / OGV2.
 
     ``ratio`` = (sqrt of box area) / (expected sqrt-area of a car at that image
     row). Thresholds are linear-size ratios and can be calibrated per site.
@@ -63,6 +68,7 @@ class SizeHeuristicRefiner:
         lgv1_max_ratio: float = 1.25,
         lgv2_max_ratio: float = 1.6,
         car_as_lgv2_min_ratio: float = 1.4,
+        ogv2_min_ratio: float = 2.6,
         min_calibration_samples: int = 15,
         calibration_confidence: float = 0.5,
         unsplit_van_default: str = "lgv2",
@@ -71,6 +77,7 @@ class SizeHeuristicRefiner:
         self.lgv1_max = lgv1_max_ratio
         self.lgv2_max = lgv2_max_ratio
         self.car_lgv2_min = car_as_lgv2_min_ratio
+        self.ogv2_min = ogv2_min_ratio
         self.min_samples = min_calibration_samples
         self.calib_conf = calibration_confidence
         self.default = unsplit_van_default
@@ -98,8 +105,13 @@ class SizeHeuristicRefiner:
     def _classify(self, detector_type: str, ratio: float) -> str:
         if detector_type in (UNSPLIT_VAN, "lgv1", "lgv2"):
             return "lgv1" if ratio <= self.lgv1_max else "lgv2"
-        if detector_type == "truck":
-            return "lgv2" if ratio <= self.lgv2_max else "truck"
+        if detector_type in (UNSPLIT_HGV, "truck", "ogv1", "ogv2"):
+            # Large vans are often detected as trucks; an articulated lorry is far longer
+            # (and so larger) than a 2-3 axle rigid. Size cannot count axles, so this
+            # OGV1/OGV2 split is approximate: a trained classifier does it properly.
+            if ratio <= self.lgv2_max:
+                return "lgv2"
+            return "ogv2" if ratio >= self.ogv2_min else "ogv1"
         if detector_type == "car":
             return "lgv2" if self.car_lgv2_min <= ratio <= self.lgv2_max else "car"
         return detector_type
@@ -115,7 +127,7 @@ class SizeHeuristicRefiner:
                 continue
             expected = self.expected_car_size(o.y2 / self.h)
             if expected is None:  # not calibrated yet
-                out.append(replace(o, vehicle_type=self.default) if o.vehicle_type == UNSPLIT_VAN else o)
+                out.append(replace(o, vehicle_type=UNSPLIT[o.vehicle_type]) if o.vehicle_type in UNSPLIT else o)
                 continue
             size = float(np.sqrt(max(1.0, (o.x2 - o.x1) * (o.y2 - o.y1))))
             hist = self._ratios[o.track_id]

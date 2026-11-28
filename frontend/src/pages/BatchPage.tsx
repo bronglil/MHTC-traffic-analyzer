@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { SPEED_LABELS } from "../components/SettingsForm";
 import StatusBadge from "../components/StatusBadge";
 import { api, formatDuration, type AnalysisStatus, type Batch, type BatchItem } from "../lib/api";
-import { VEHICLE_LABELS, VEHICLE_TYPES, vehicleColor } from "../lib/vehicles";
+import { VEHICLE_LABELS, DISPLAY_TYPES, vehicleColor } from "../lib/vehicles";
 
 const FILTERS: { key: "all" | AnalysisStatus; label: string }[] = [
   { key: "all", label: "All" },
@@ -38,7 +38,7 @@ export default function BatchPage() {
   const shown = filter === "all" ? items : items.filter((i) => i.status === filter);
   const finished = c.completed + c.failed + c.cancelled;
   const act = (f: () => Promise<Batch>) => f().then(setBatch).catch((e) => setError(e.message));
-  const types = VEHICLE_TYPES.filter((t) => items.some((i) => i.by_type[t]));
+  const types = DISPLAY_TYPES.filter((t) => items.some((i) => i.by_type[t]));
 
   return (
     <div className="space-y-4">

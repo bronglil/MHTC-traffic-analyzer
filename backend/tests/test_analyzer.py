@@ -53,13 +53,13 @@ def test_min_frames_filters_flicker():
 
 
 def test_majority_vote_type_and_filter():
-    a = TrafficAnalyzer((100, 100), [WHOLE], vehicle_types=["truck"])
+    a = TrafficAnalyzer((100, 100), [WHOLE], vehicle_types=["ogv1"])
     for f in range(10):
-        a.update(f, f, [obj(1, 10 + f * 3, 10, "truck" if f != 4 else "bus")])
+        a.update(f, f, [obj(1, 10 + f * 3, 10, "ogv1" if f != 4 else "bus")])
     for f in range(10):
         a.update(f, f, [obj(2, 60, 60 - f * 3, "car")])
     a.finish()
-    assert [(c.track_id, c.vehicle_type) for c in a.zone_counts] == [(1, "truck")]
+    assert [(c.track_id, c.vehicle_type) for c in a.zone_counts] == [(1, "ogv1")]
 
 
 def test_stationary_vehicles_not_counted_by_default():

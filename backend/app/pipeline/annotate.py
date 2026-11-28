@@ -33,12 +33,13 @@ from app.vehicles import VEHICLE_LABELS
 TYPE_COLORS = {
     t: hex_to_bgr(c)
     for t, c in {
-        "car": "#2a78d6", "lgv1": "#eb6834", "lgv2": "#1baf7a", "truck": "#eda100",
-        "bus": "#e87ba4", "motorcycle": "#008300", "bicycle": "#4a3aa7", "van": "#9b9b9b",
+        "car": "#2a78d6", "lgv1": "#eb6834", "lgv2": "#1baf7a", "ogv1": "#eda100", "ogv2": "#8a5a2b",
+        "truck": "#eda100", "hgv": "#eda100", "bus": "#e87ba4", "motorcycle": "#008300", "bicycle": "#4a3aa7",
+        "van": "#9b9b9b",
     }.items()
 }
-SHORT_LABELS = {"car": "Car", "lgv1": "LGV1", "lgv2": "LGV2", "truck": "HGV", "bus": "Bus",
-                "motorcycle": "MC", "bicycle": "Cycle", "van": "Van"}
+SHORT_LABELS = {"car": "Car", "lgv1": "LGV1", "lgv2": "LGV2", "ogv1": "OGV1", "ogv2": "OGV2", "truck": "HGV",
+                "hgv": "HGV", "bus": "PSV", "motorcycle": "MC", "bicycle": "PC", "van": "Van"}
 
 STAGES: list[tuple[str, str]] = [
     ("frame", "1. Frame extraction"),

@@ -29,7 +29,7 @@ from app.db import get_db
 from app.models import Analysis, Batch, line_dict, movement_dict, zone_dict
 from app.reporting import exporters
 from app.schemas import BatchCreate
-from app.vehicles import ALL_VEHICLE_TYPES
+from app.vehicles import report_types
 
 router = APIRouter(prefix="/api/batches", tags=["batches"])
 
@@ -176,7 +176,8 @@ def _stem(a: Analysis) -> str:
 
 def _summary_rows(batch: Batch) -> tuple[list[str], list[list[Any]]]:
     """One row per video and area/line: the per-video report totals side by side."""
-    types = ALL_VEHICLE_TYPES
+    types = report_types(*(r.get("by_type", {}) for a in batch.analyses for k in ("areas", "lines")
+                           for r in (a.summary or {}).get(k, [])))
     cols = ["#", "video", "status", "area / line", "kind", "total", *types, "directions", "video_seconds"]
     rows: list[list[Any]] = []
     for a in batch.analyses:

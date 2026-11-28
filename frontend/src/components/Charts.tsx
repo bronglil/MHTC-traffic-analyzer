@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { VEHICLE_LABELS, VEHICLE_TYPES, vehicleColor } from "../lib/vehicles";
+import { VEHICLE_LABELS, DISPLAY_TYPES, vehicleColor } from "../lib/vehicles";
 
 interface TooltipState {
   x: number;
@@ -35,7 +35,7 @@ export function Legend({ types }: { types: string[] }) {
 /** Types present in the data, in the fixed catalogue order (colour follows the type). */
 export function presentTypes(rows: { by_type: Record<string, number> }[]): string[] {
   const seen = new Set(rows.flatMap((r) => Object.keys(r.by_type).filter((k) => r.by_type[k] > 0)));
-  return [...VEHICLE_TYPES.filter((t) => seen.has(t)), ...[...seen].filter((t) => !VEHICLE_TYPES.includes(t as never))];
+  return [...DISPLAY_TYPES.filter((t) => seen.has(t)), ...[...seen].filter((t) => !DISPLAY_TYPES.includes(t))];
 }
 
 function Breakdown({ label, byType, types }: { label: string; byType: Record<string, number>; types: string[] }) {

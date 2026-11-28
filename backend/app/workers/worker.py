@@ -38,6 +38,7 @@ from app.pipeline.speed import plan as speed_plan
 from app.pipeline.tracker import create_tracker
 from app.reporting.aggregate import summarize
 from app.schemas import MODEL_NAME_RE
+from app.vehicles import upgrade_vehicle_types
 
 log = logging.getLogger("traffic_vision.worker")
 
@@ -189,7 +190,7 @@ def process(analysis_id: str) -> None:
         annotated_path = settings.output_dir / f"{analysis_id}_annotated.mp4"
 
     pipeline_cfg = PipelineConfig(
-        vehicle_types=cfg["vehicle_types"],
+        vehicle_types=upgrade_vehicle_types(cfg["vehicle_types"]),
         regions=[RegionDef(**r) for r in cfg.get("regions", [])],
         include_whole_frame=cfg.get("include_whole_frame", True),
         frame_stride=cfg.get("frame_stride", 1),

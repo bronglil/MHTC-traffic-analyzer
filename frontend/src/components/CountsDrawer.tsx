@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Analysis } from "../lib/api";
 import { countEntries } from "../lib/counts";
-import { DIRECTION_ORDER, VEHICLE_LABELS, VEHICLE_TYPES, directionLabel, vehicleColor } from "../lib/vehicles";
+import { DIRECTION_ORDER, VEHICLE_LABELS, DISPLAY_TYPES, directionLabel, vehicleColor } from "../lib/vehicles";
 
 /**
  * A tab fixed to the right edge of the screen; clicking it slides in a drawer
@@ -58,7 +58,7 @@ export default function CountsDrawer({ analysis }: { analysis: Analysis }) {
         </header>
         <div className="flex-1 space-y-3 overflow-y-auto p-4">
           {entries.map((e) => {
-            const types = VEHICLE_TYPES.filter((t) => e.by_type[t]);
+            const types = DISPLAY_TYPES.filter((t) => e.by_type[t]);
             const max = Math.max(1, ...types.map((t) => e.by_type[t]));
             const rank = (d: string) => (DIRECTION_ORDER.includes(d) ? DIRECTION_ORDER.indexOf(d) : 99);
             const dirs = Object.keys(e.by_direction).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));

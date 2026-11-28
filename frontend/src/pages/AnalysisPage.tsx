@@ -7,7 +7,7 @@ import { SPEED_LABELS } from "../components/SettingsForm";
 import StatusBadge from "../components/StatusBadge";
 import { countEntries } from "../lib/counts";
 import { api, formatDuration, type Analysis, type Summary, type TimeRow } from "../lib/api";
-import { DIRECTION_ORDER, VEHICLE_LABELS, VEHICLE_TYPES, directionLabel, regionColor, vehicleColor } from "../lib/vehicles";
+import { DIRECTION_ORDER, VEHICLE_LABELS, DISPLAY_TYPES, directionLabel, regionColor, vehicleColor } from "../lib/vehicles";
 
 const ACTIVE = new Set(["queued", "running"]);
 
@@ -104,7 +104,7 @@ function CountTiles({ analysis }: { analysis: Analysis }) {
           </div>
           <div className="text-2xl font-semibold tabular-nums">{e.total}</div>
           <div className="mt-0.5 flex flex-wrap gap-x-2 text-[11px] text-ink-2">
-            {VEHICLE_TYPES.filter((t) => e.by_type[t]).map((t) => (
+            {DISPLAY_TYPES.filter((t) => e.by_type[t]).map((t) => (
               <span key={t} className="inline-flex items-center gap-1">
                 <span className="h-1.5 w-1.5 rounded-sm" style={{ background: vehicleColor(t) }} />
                 {VEHICLE_LABELS[t]} {e.by_type[t]}
@@ -280,7 +280,7 @@ function Dashboard({ analysis, summary }: { analysis: Analysis; summary: Summary
                 <div className="truncate text-xs text-ink-3" title={e.name}>{e.name}</div>
                 <div className="text-2xl font-semibold tabular-nums">{e.total}</div>
                 <div className="mt-0.5 flex flex-wrap gap-x-2 text-[11px] text-ink-2">
-                  {VEHICLE_TYPES.filter((t) => e.by_type[t]).map((t) => (
+                  {DISPLAY_TYPES.filter((t) => e.by_type[t]).map((t) => (
                     <span key={t} className="inline-flex items-center gap-1">
                       <span className="h-1.5 w-1.5 rounded-sm" style={{ background: vehicleColor(t) }} />
                       {VEHICLE_LABELS[t]} {e.by_type[t]}
