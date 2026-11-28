@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import shutil
 from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -63,7 +65,8 @@ def new_analysis(video: Video, body: AnalysisSettings, regions: list[Region], **
         {"id": r.id, "name": r.name, "kind": r.kind, "points": r.points,
          # regions created before colours were stored get a stable palette slot
          "color": r.color or REGION_COLORS[i % len(REGION_COLORS)], "role": r.role or "count",
-         "label_forward": r.label_forward, "label_backward": r.label_backward}
+         "label_forward": r.label_forward, "label_backward": r.label_backward,
+         "direction_mode": r.direction_mode}
         for i, r in enumerate(regions)
     ]
     return Analysis(video_id=video.id, config=config, live_counts={}, message="Queued", **extra)
@@ -115,11 +118,54 @@ def list_vehicle_counts(
     db: Session = Depends(get_db),
 ) -> dict:
     a = _get(analysis_id, db)
-    rows = [zone_dict(r) for r in a.zone_counts
+    photos = get_settings().output_dir / analysis_id / "vehicles"
+
+    def with_photo(d: dict) -> dict:
+        t = d["track_id"]
+        url = f"/api/analyses/{analysis_id}/vehicles/{t}"
+        return {**d, "photo_url": f"{url}.jpg" if (photos / f"{t}.jpg").exists() else None,
+                "hq_photo_url": f"{url}_hq.jpg" if (photos / f"{t}_hq.jpg").exists() else None}
+
+    rows = [with_photo(zone_dict(r)) for r in a.zone_counts
             if (zone_id is None or r.zone_id == zone_id) and (vehicle_type is None or r.vehicle_type == vehicle_type)]
     return {"total": len(rows), "items": rows[offset: offset + limit],
-            "line_crossings": [line_dict(r) for r in a.line_crossings][:limit],
+            "line_crossings": [with_photo(line_dict(r)) for r in a.line_crossings][:limit],
             "movements": [movement_dict(r) for r in a.movements][:limit]}
+
+
+class PlateCorrection(BaseModel):
+    plate: str = Field(min_length=1, max_length=16)
+
+
+@router.put("/api/analyses/{analysis_id}/vehicles/{track_id}/plate")
+def set_plate(analysis_id: str, track_id: int, body: PlateCorrection, db: Session = Depends(get_db)) -> dict:
+    """A person read the plate (from the high-quality picture): store it on every record of
+    this vehicle, replacing the machine reading."""
+    from app.pipeline.anpr import normalise_uk
+
+    a = _get(analysis_id, db)
+    plate, fmt = normalise_uk(body.plate)
+    if not plate:
+        raise HTTPException(422, "Enter the registration (letters and digits)")
+    records = [r for r in [*a.zone_counts, *a.line_crossings] if r.track_id == track_id]
+    if not records:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No counted vehicle with that track number")
+    for r in records:
+        r.plate, r.plate_confidence, r.plate_status = plate, 1.0, "corrected"
+    db.commit()
+    return {"track_id": track_id, "plate": plate, "uk_format": fmt, "records": len(records)}
+
+
+@router.get("/api/analyses/{analysis_id}/vehicles/{name}.jpg")
+def vehicle_photo(analysis_id: str, name: str, db: Session = Depends(get_db)) -> FileResponse:
+    """<track>.jpg: the vehicle's photo; <track>_hq.jpg: full resolution, for reading its plate."""
+    _get(analysis_id, db)
+    if not re.fullmatch(r"\d+(_hq)?", name):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such photo")
+    f = get_settings().output_dir / analysis_id / "vehicles" / f"{name}.jpg"
+    if not f.exists():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No photo of this vehicle")
+    return FileResponse(f, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
 
 
 def meta(a: Analysis) -> dict:

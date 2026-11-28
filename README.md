@@ -14,10 +14,15 @@ and you can also generate an annotated video.
   shown as frames decoded on the server.
 - **Whole Frame** analysis, used automatically when no area is drawn, plus any
   number of **named polygon ROIs** analysed at the same time.
-- **Counting lines / gates** with named directions (e.g. "northbound" /
-  "southbound").
-- Vehicle types: **Car, LGV1 (small van), LGV2 (large van), Truck/HGV,
-  Bus/Coach, Motorcycle, Bicycle**. See
+- **One counting line, automatic In / Out**: each vehicle is identified as seen
+  from the **front** (coming towards the camera) or the **rear** (going away), and
+  the line labels its crossings In / Out by itself. Lines can also use fixed
+  named directions (e.g. "northbound" / "southbound") for side-on cameras.
+- **UK vehicle classes** following the DfT definitions: **Car, LGV1, LGV2, OGV1
+  (rigid HGV, 2–3 axles), OGV2 (4+ axle rigid / articulated), Bus/Coach,
+  Motorcycle, Pedal cycle**. Train your own classifier on your footage with
+  `python -m app.tools.train_classifier` (grouped split, class balancing,
+  calibrated confidence, and **Needs review** flags for uncertain vehicles). See
   [docs/vehicle-classification.md](docs/vehicle-classification.md).
 - Detection with **YOLO** (any Ultralytics model, including custom-trained
   ones), or a **motion detector** for fixed overhead cameras.
@@ -48,7 +53,7 @@ If the camera shows several roads but you only want some of them:
 
 1. Choose **Draw road (rectangle)** and drag a box over each road you want to
    count; the box shows in translucent red while you drag (at least 20 px). Use **Draw area (polygon)**
-   for curved or angled roads and **Draw counting line** (click the start, then the end) for a gate.
+   for curved or angled roads and **Draw counting line** (click the start, then the end) for a gate. A new line is **Automatic** by default: it works out In (vehicles coming towards the camera, front visible) and Out (going away) by itself.
    After each shape the editor returns to **Select / edit**: click a shape to select it, drag it or its
    corner points to adjust it, and press Delete to remove it.
 2. A popup asks for a **name** for each one (e.g. "A40 inbound", "High
@@ -104,9 +109,12 @@ too.
 1. **Upload**: drop or choose many videos at once on the **Videos** page. They upload one after another.
    For very large files, use the import folder instead (below).
 2. **Draw**: open each video and draw its roads. **Next →** / **← Previous** step through the videos.
-   Videos from the same camera position can reuse another video's roads with **Copy areas from another
-   video…** (positions are stored relative to the picture, so they fit any resolution). A video with no
-   roads drawn counts its **whole frame**.
+   **A folder of videos from one site: draw the line (or roads) on the first video only**
+   ([tested on real M62 footage](docs/vehicle-classification.md#tested-on-real-footage)). When you run
+   the batch, every video without its own lines uses those (*Same site* on the batch page, chosen
+   automatically). Positions are stored relative to the picture, so they fit every video from the same
+   camera position at any resolution. You can also copy them onto a video with **Copy areas from another
+   video…**. A video with no lines of its own and no site lines counts its **whole frame**.
 3. **Run**: tick the videos (or **Select all**), click **▶ Run N selected**, choose the settings once
    and click **Run batch**. Videos are processed one by one in upload order.
 4. **Results**: the batch page shows each video's status, time taken and counts per road and type,
@@ -330,7 +338,7 @@ To keep a hand-counted clip as an automatic test, put `myclip.mp4` and `myclip.j
 ## Local development
 
 ```bash
-# Backend (Python 3.11+)
+# Backend (Python 3.13: the version the tests and the Docker image use)
 cd backend
 pip install -r requirements-dev.txt
 uvicorn app.main:app --reload          # http://localhost:8000/docs; uses SQLite + an embedded worker

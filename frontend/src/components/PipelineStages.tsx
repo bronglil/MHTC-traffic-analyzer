@@ -48,7 +48,7 @@ export default function PipelineStages({ analysisId, live, legend = [] }: {
     {snap.live_url && (
       <section className="card p-4">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-semibold">
+          <h2 className="font-bold">
             Live view {live && <span className="ml-1 text-xs font-normal text-accent">● live</span>}
           </h2>
           <span className="text-xs text-ink-3">
@@ -71,7 +71,7 @@ export default function PipelineStages({ analysisId, live, legend = [] }: {
     )}
     <section className="card p-4">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-semibold">
+        <h2 className="font-bold">
           <button className="hover:underline" onClick={() => setShowStages((v) => !v)} aria-expanded={showStages}>
             {showStages ? "▾" : "▸"} Pipeline stages
           </button>

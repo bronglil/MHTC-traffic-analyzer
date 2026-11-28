@@ -15,7 +15,7 @@ export default function BatchesPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-lg font-semibold">Batches</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Batches</h1>
         <p className="text-sm text-ink-2">
           To start one, select videos on the <Link to="/" className="underline">videos page</Link> and choose “Run selected”.
         </p>

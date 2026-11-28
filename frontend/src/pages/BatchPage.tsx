@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { SPEED_LABELS } from "../components/SettingsForm";
 import StatusBadge from "../components/StatusBadge";
 import { api, formatDuration, type AnalysisStatus, type Batch, type BatchItem } from "../lib/api";
-import { VEHICLE_LABELS, VEHICLE_TYPES, vehicleColor } from "../lib/vehicles";
+import { VEHICLE_LABELS, DISPLAY_TYPES, vehicleColor } from "../lib/vehicles";
 
 const FILTERS: { key: "all" | AnalysisStatus; label: string }[] = [
   { key: "all", label: "All" },
@@ -38,14 +38,14 @@ export default function BatchPage() {
   const shown = filter === "all" ? items : items.filter((i) => i.status === filter);
   const finished = c.completed + c.failed + c.cancelled;
   const act = (f: () => Promise<Batch>) => f().then(setBatch).catch((e) => setError(e.message));
-  const types = VEHICLE_TYPES.filter((t) => items.some((i) => i.by_type[t]));
+  const types = DISPLAY_TYPES.filter((t) => items.some((i) => i.by_type[t]));
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link to="/batches" className="text-sm text-ink-3 hover:underline">← Batches</Link>
-          <h1 className="text-lg font-semibold">{batch.name}</h1>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{batch.name}</h1>
           <p className="text-xs text-ink-3">
             {batch.videos} videos · {formatDuration(batch.total_video_seconds)} of video ·{" "}
             {SPEED_LABELS[batch.settings.speed ?? "accurate"] ?? batch.settings.speed} speed · counting vehicles that{" "}
@@ -96,7 +96,7 @@ export default function BatchPage() {
         <div className="mb-3 flex flex-wrap gap-1" role="tablist" aria-label="Filter videos">
           {FILTERS.filter((f) => f.key === "all" || c[f.key as AnalysisStatus] > 0).map((f) => (
             <button key={f.key} role="tab" aria-selected={filter === f.key}
-              className={`rounded-full px-3 py-1 text-sm ${filter === f.key ? "bg-accent text-white" : "bg-surface text-ink-2"}`}
+              className={`rounded-full border-2 border-edge px-3 py-1 text-sm font-bold ${filter === f.key ? "bg-accent text-accent-ink" : "bg-surface-1 text-ink-2"}`}
               onClick={() => setFilter(f.key)}>
               {f.label} <span className="tabular-nums opacity-75">{f.key === "all" ? items.length : c[f.key as AnalysisStatus]}</span>
             </button>
@@ -155,6 +155,7 @@ function Row({ item: i, types }: { item: BatchItem; types: string[] }) {
         ) : (
           <span className="text-ink-3">{[...i.areas, ...i.lines.map((l) => `${l} (line)`)].join(", ")}</span>
         )}
+        {i.regions_from && <span className="block text-[11px] text-ink-3">lines from {i.regions_from} (same site)</span>}
       </td>
       {types.map((t) => (
         <td key={t} className="px-1.5 py-1.5 text-right tabular-nums">{i.status === "completed" ? i.by_type[t] ?? 0 : ""}</td>

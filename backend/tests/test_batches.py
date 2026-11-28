@@ -186,3 +186,27 @@ def test_copy_areas_from_another_video(client, video_file):
     assert [(x["name"], x["kind"]) for x in copied] == [("North", "polygon"), ("Gate", "line")]
     assert copied[0]["points"] == [[0, 0], [0.5, 0], [0.5, 0.5]]
     assert client.post(f"/api/videos/{dst}/regions/copy", json={"from_video_id": dst}).status_code == 422
+
+
+def test_same_site_line_drawn_once_is_used_for_every_video(client, video_file):
+    """A folder of videos from one site: the line is drawn on the first video only."""
+    ids = [_upload(client, video_file, f"site_{i}.mp4") for i in range(3)]
+    client.post(f"/api/videos/{ids[0]}/regions", json={
+        "name": "Gate", "kind": "line", "points": [[0.5, 0], [0.5, 1]], "direction_mode": "auto",
+        "label_forward": "In", "label_backward": "Out"})
+    r = client.post("/api/batches", json={"video_ids": ids, "site_regions_from": ids[0],
+                                          "settings": {"tracker": "iou", "count_rule": "present"}})
+    assert r.status_code == 201, r.text
+    items = r.json()["items"]
+    assert [i["lines"] for i in items] == [["Gate"]] * 3
+    assert [i["regions_from"] for i in items] == [None, "site_0.mp4", "site_0.mp4"]
+    _run_queue()
+    done = client.get(f"/api/batches/{r.json()['id']}").json()["items"]
+    # the car crosses x = 0.5 in each; with no area drawn the whole-frame total comes too
+    assert [i["counts"] for i in done] == [{"Whole Frame": 2, "Gate (line)": 1}] * 3
+
+    # A video that has its own lines keeps them; a site video without lines is refused.
+    client.post(f"/api/videos/{ids[2]}/regions", json={"name": "Own", "kind": "line", "points": [[0, 0.5], [1, 0.5]]})
+    items = client.post("/api/batches", json={"video_ids": ids, "site_regions_from": ids[0]}).json()["items"]
+    assert [i["lines"] for i in items] == [["Gate"], ["Gate"], ["Own"]]
+    assert client.post("/api/batches", json={"video_ids": ids, "site_regions_from": ids[1]}).status_code == 422

@@ -31,9 +31,12 @@ from typing import Protocol
 import numpy as np
 
 from app.pipeline.types import TrackedObject
-from app.vehicles import UNSPLIT_VAN, to_vehicle_type
+from app.vehicles import UNSPLIT_HGV, UNSPLIT_VAN, to_vehicle_type
 
-REFINABLE = {"car", UNSPLIT_VAN, "lgv1", "lgv2", "truck"}
+# Classes a refiner may change: cars, vans and goods vehicles look alike to generic
+# detectors. Buses, motorcycles and pedal cycles are left as detected.
+REFINABLE = {"car", UNSPLIT_VAN, "lgv1", "lgv2", UNSPLIT_HGV, "ogv1", "ogv2", "truck"}
+UNSPLIT = {UNSPLIT_VAN: "lgv2", UNSPLIT_HGV: "ogv1", "truck": "ogv1"}
 
 
 class ClassRefiner(Protocol):
@@ -41,17 +44,19 @@ class ClassRefiner(Protocol):
 
 
 class PassThroughRefiner:
-    """Keeps detector classes; only resolves an unsplit "van"."""
+    """Keeps detector classes; only resolves an unsplit van (-> LGV2) or HGV (-> OGV1)."""
 
-    def __init__(self, unsplit_van_default: str = "lgv2") -> None:
-        self.default = unsplit_van_default
+    def __init__(self, unsplit_van_default: str = "lgv2", unsplit_hgv_default: str = "ogv1") -> None:
+        self.defaults = {**UNSPLIT, UNSPLIT_VAN: unsplit_van_default, UNSPLIT_HGV: unsplit_hgv_default,
+                         "truck": unsplit_hgv_default}
 
     def refine(self, objects: list[TrackedObject], image: np.ndarray) -> list[TrackedObject]:
-        return [replace(o, vehicle_type=self.default) if o.vehicle_type == UNSPLIT_VAN else o for o in objects]
+        return [replace(o, vehicle_type=self.defaults[o.vehicle_type]) if o.vehicle_type in self.defaults else o
+                for o in objects]
 
 
 class SizeHeuristicRefiner:
-    """Perspective-normalised size rules for car / LGV1 / LGV2 / truck.
+    """Perspective-normalised size rules for car / LGV1 / LGV2 / OGV1 / OGV2.
 
     ``ratio`` = (sqrt of box area) / (expected sqrt-area of a car at that image
     row). Thresholds are linear-size ratios and can be calibrated per site.
@@ -63,6 +68,7 @@ class SizeHeuristicRefiner:
         lgv1_max_ratio: float = 1.25,
         lgv2_max_ratio: float = 1.6,
         car_as_lgv2_min_ratio: float = 1.4,
+        ogv2_min_ratio: float = 2.6,
         min_calibration_samples: int = 15,
         calibration_confidence: float = 0.5,
         unsplit_van_default: str = "lgv2",
@@ -71,6 +77,7 @@ class SizeHeuristicRefiner:
         self.lgv1_max = lgv1_max_ratio
         self.lgv2_max = lgv2_max_ratio
         self.car_lgv2_min = car_as_lgv2_min_ratio
+        self.ogv2_min = ogv2_min_ratio
         self.min_samples = min_calibration_samples
         self.calib_conf = calibration_confidence
         self.default = unsplit_van_default
@@ -98,8 +105,13 @@ class SizeHeuristicRefiner:
     def _classify(self, detector_type: str, ratio: float) -> str:
         if detector_type in (UNSPLIT_VAN, "lgv1", "lgv2"):
             return "lgv1" if ratio <= self.lgv1_max else "lgv2"
-        if detector_type == "truck":
-            return "lgv2" if ratio <= self.lgv2_max else "truck"
+        if detector_type in (UNSPLIT_HGV, "truck", "ogv1", "ogv2"):
+            # Large vans are often detected as trucks; an articulated lorry is far longer
+            # (and so larger) than a 2-3 axle rigid. Size cannot count axles, so this
+            # OGV1/OGV2 split is approximate: a trained classifier does it properly.
+            if ratio <= self.lgv2_max:
+                return "lgv2"
+            return "ogv2" if ratio >= self.ogv2_min else "ogv1"
         if detector_type == "car":
             return "lgv2" if self.car_lgv2_min <= ratio <= self.lgv2_max else "car"
         return detector_type
@@ -115,7 +127,7 @@ class SizeHeuristicRefiner:
                 continue
             expected = self.expected_car_size(o.y2 / self.h)
             if expected is None:  # not calibrated yet
-                out.append(replace(o, vehicle_type=self.default) if o.vehicle_type == UNSPLIT_VAN else o)
+                out.append(replace(o, vehicle_type=UNSPLIT[o.vehicle_type]) if o.vehicle_type in UNSPLIT else o)
                 continue
             size = float(np.sqrt(max(1.0, (o.x2 - o.x1) * (o.y2 - o.y1))))
             hist = self._ratios[o.track_id]
@@ -127,9 +139,12 @@ class SizeHeuristicRefiner:
 class CropClassifierRefiner:
     """Classifies vehicle crops with a YOLO classification model, per track.
 
-    Probabilities are summed over up to ``max_samples`` crops per track
-    (sampled every ``every_n`` updates), so the decision improves as the
-    vehicle approaches the camera and is stable once made.
+    Up to ``max_samples`` crops per track (every ``every_n`` updates) are classified. With
+    a calibration file from ``app.tools.train_classifier`` (``<model>.calib.json``) the
+    logits are temperature-scaled (Guo et al. 2017) and a track's class probabilities are
+    the normalised geometric mean over its crops, so the decision improves as the vehicle
+    comes closer and one bad frame can't flip it. Tracks whose confidence is below the
+    calibrated review threshold (Geifman & El-Yaniv 2017) are marked ``needs_review``.
     """
 
     def __init__(
@@ -142,6 +157,8 @@ class CropClassifierRefiner:
         fallback: ClassRefiner | None = None,
         predict_fn=None,
         class_names: Iterable[str] | None = None,
+        temperature: float | None = None,
+        review_threshold: float | None = None,
     ) -> None:
         if predict_fn is None:
             from ultralytics import YOLO
@@ -154,22 +171,37 @@ class CropClassifierRefiner:
                 return np.stack([r.probs.data.cpu().numpy() for r in res])
 
             class_names = names
+        calib = load_calibration(model_path) if model_path else {}
+        self.temperature = temperature or calib.get("temperature") or 1.0
+        self.review_threshold = review_threshold if review_threshold is not None else calib.get("review_threshold")
         self._predict = predict_fn
         self._class_types = [to_vehicle_type(n) for n in class_names]
+        self._valid = np.array([t is not None for t in self._class_types])
         self.every_n = every_n
         self.max_samples = max_samples
         self.min_crop = min_crop_size
         self.fallback = fallback or PassThroughRefiner()
-        self._scores: dict[int, np.ndarray] = {}
+        self._logp_sum: dict[int, np.ndarray] = {}
         self._samples: dict[int, int] = defaultdict(int)
         self._seen: dict[int, int] = defaultdict(int)
 
-    def _decision(self, track_id: int) -> str | None:
-        s = self._scores.get(track_id)
+    def track_probs(self, track_id: int) -> np.ndarray | None:
+        """Calibrated class probabilities of a track (geometric mean over its crops)."""
+        s = self._logp_sum.get(track_id)
         if s is None:
             return None
-        idx = int(np.argmax(s))
-        return self._class_types[idx]
+        z = s / self._samples[track_id]
+        z = np.where(self._valid, z, -np.inf)  # never decide on non-vehicle classes (e.g. background)
+        z = z - z.max()
+        p = np.exp(z)
+        return p / p.sum()
+
+    def _decision(self, track_id: int) -> tuple[str, float] | None:
+        p = self.track_probs(track_id)
+        if p is None:
+            return None
+        idx = int(np.argmax(p))
+        return self._class_types[idx], float(p[idx])
 
     def refine(self, objects: list[TrackedObject], image: np.ndarray) -> list[TrackedObject]:
         h, w = image.shape[:2]
@@ -188,16 +220,34 @@ class CropClassifierRefiner:
         if to_classify:
             probs = self._predict([c for _, c in to_classify])
             for (tid, _), p in zip(to_classify, probs, strict=True):
-                weights = np.where([t is not None for t in self._class_types], p, 0.0)
-                self._scores[tid] = self._scores.get(tid, 0) + weights
+                logp = np.log(np.clip(np.asarray(p, float), 1e-9, 1.0)) / self.temperature
+                logp = logp - np.log(np.exp(logp - logp.max()).sum()) - logp.max()  # renormalise after T
+                self._logp_sum[tid] = self._logp_sum.get(tid, 0) + logp
                 self._samples[tid] += 1
 
         base = self.fallback.refine(objects, image)
         out = []
         for o, b in zip(objects, base, strict=True):
             decided = self._decision(o.track_id) if o.vehicle_type in REFINABLE else None
-            out.append(replace(o, vehicle_type=decided) if decided and decided != UNSPLIT_VAN else b)
+            if decided and decided[0] and decided[0] not in UNSPLIT:
+                vtype, conf = decided
+                review = self.review_threshold is not None and conf < self.review_threshold
+                out.append(replace(o, vehicle_type=vtype, class_confidence=round(conf, 4), needs_review=review))
+            else:
+                out.append(b)
         return out
+
+
+def load_calibration(model_path: str) -> dict:
+    """``<model>.calib.json`` written by app.tools.train_classifier, if present."""
+    import json
+    from pathlib import Path
+
+    f = Path(model_path).with_suffix(".calib.json")
+    try:
+        return json.loads(f.read_text()) if f.exists() else {}
+    except (OSError, ValueError):
+        return {}
 
 
 def create_refiner(

@@ -4,7 +4,7 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -63,6 +63,8 @@ def create_app() -> FastAPI:
 
         @app.get("/{path:path}", include_in_schema=False)
         def spa(path: str) -> FileResponse:
+            if path == "api" or path.startswith("api/"):  # unknown API address: a real 404, not the app page
+                raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
             candidate = (dist / path).resolve()
             if path and candidate.is_file() and dist in candidate.parents:
                 return FileResponse(candidate)

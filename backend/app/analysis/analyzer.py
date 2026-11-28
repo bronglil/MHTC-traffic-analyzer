@@ -36,6 +36,7 @@ records. Counting rules:
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict, deque
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -50,6 +51,8 @@ from app.analysis.geometry import (
     segments_intersect,
     side_of_line,
 )
+import numpy as np
+
 from app.pipeline.types import TrackedObject
 
 WHOLE_FRAME_ZONE_ID = "whole_frame"
@@ -62,6 +65,10 @@ COUNT_RULES = ("crossing", "entering", "present")
 # direction of travel. Below 1/2 one vehicle split into two tracks could count twice.
 CROSSING_COVERAGE = 0.6
 START_GRACE_SECONDS = 0.25
+# Facing (front/rear) cues: box height change of at least ~8 % between the first and
+# latest views, else a vertical move of at least 5 % of the picture height.
+FACING_MIN_GROWTH = 0.08
+FACING_MIN_DY = 0.05
 # Trackers confirm a new track one to three analysed frames after a vehicle appears
 # (more video time when frames are skipped). A track whose box, moved back along its
 # motion this many samples, reaches the picture edge drove in through that edge.
@@ -89,6 +96,10 @@ class LineSpec:
     label_forward: str = "A→B"
     label_backward: str = "B→A"
     color: str | None = None
+    # "auto": the line works out by itself which crossing direction is traffic coming
+    # towards the camera (its front visible) and labels that label_forward ("In") and the
+    # other label_backward ("Out"); "sides": labels follow the side of a->b crossed to.
+    direction_mode: str = "sides"
 
 
 
@@ -105,6 +116,13 @@ class ZoneCount:
     last_time: float
     frames_in_zone: int
     mean_confidence: float
+    facing: str | None = None  # "front" (coming towards the camera) / "rear" (going away)
+    class_confidence: float | None = None  # calibrated vehicle-class confidence (custom classifier)
+    needs_review: bool = False  # below the classifier's review threshold: a person should check the class
+    plate: str | None = None  # number plate (ANPR), or "#<hash>" when anonymised
+    plate_confidence: float | None = None
+    plate_colour: str | None = None  # UK: yellow = rear plate, white = front
+    plate_status: str | None = None  # ANPR: "read", "manual" (needs a person; see the HQ photo) or "corrected"
 
 
 @dataclass
@@ -116,6 +134,13 @@ class LineCrossing:
     direction: str
     frame: int
     time: float
+    facing: str | None = None
+    class_confidence: float | None = None
+    needs_review: bool = False
+    plate: str | None = None  # number plate (ANPR), or "#<hash>" when anonymised
+    plate_confidence: float | None = None
+    plate_colour: str | None = None  # UK: yellow = rear plate, white = front
+    plate_status: str | None = None  # ANPR: "read", "manual" (needs a person; see the HQ photo) or "corrected"
 
 
 @dataclass
@@ -163,6 +188,7 @@ class _TrackState:
     max_travel: float = 0.0  # furthest distance from the first position (pixels)
     at_border: bool = False  # last box touched the picture edge (vehicle driving out of view)
     last_point: Point | None = None
+    last_box: tuple[float, float, float, float] | None = None
     # Previous road-contact segment (the vehicle's width on the road), so a car
     # that jumps a small area between samples is still seen to cross it.
     last_span: tuple[Point, Point] | None = None
@@ -176,6 +202,11 @@ class _TrackState:
     visits: dict[str, _ZoneVisit] = field(default_factory=dict)
     # line_id -> (frame, time, forward?) of first crossing
     crossings: dict[str, tuple[int, float, bool]] = field(default_factory=dict)
+    # Box heights while fully in view (first few, latest few): growing = coming closer.
+    heights_first: list[float] = field(default_factory=list)
+    heights_recent: deque[float] = field(default_factory=lambda: deque(maxlen=5))
+    class_confidence: float | None = None
+    needs_review: bool = False
 
     @property
     def vehicle_type(self) -> str:
@@ -249,6 +280,12 @@ class TrafficAnalyzer:
         self._alias: dict[int, int] = {}  # tracker id -> id of the vehicle it continues
         self.zone_counts: list[ZoneCount] = []
         self.line_crossings: list[LineCrossing] = []
+        # Per auto line: summed facing votes (+1 front, -1 rear) of the vehicles that crossed
+        # in each direction (forward = to the right of a->b); and per crossing record its
+        # direction and own vote, to relabel with the final majority.
+        self._line_votes: dict[str, dict[bool, int]] = {}
+        self._crossing_sides: list[bool] = []
+        self._crossing_facing: list[int] = []
         self.movements: list[Movement] = []
         self._zone_by_id = {z.id: z for z in self.zones}
         # Distance a vehicle must travel across an area to count as passing through it:
@@ -282,6 +319,8 @@ class TrafficAnalyzer:
                     st = self._tracks[obj.track_id] = _TrackState(obj.track_id)
                 seen.add(st.track_id)
             st.class_votes[obj.vehicle_type] += max(obj.confidence, 1e-3)
+            if obj.class_confidence is not None:  # latest per-vehicle decision of the classifier
+                st.class_confidence, st.needs_review = obj.class_confidence, obj.needs_review
             st.conf_sum += obj.confidence
             st.hits += 1
             st.last_seen_frame = frame_index
@@ -298,6 +337,10 @@ class TrafficAnalyzer:
             if st.hits == CONFIRM_SAMPLES + 1 and st.first_point is not None:
                 self._came_into_view(st, pt)
             edge = self._touches_border(obj)
+            if not edge:  # a box cut by the picture edge would fake a size change
+                if len(st.heights_first) < 5:
+                    st.heights_first.append(obj.y2 - obj.y1)
+                st.heights_recent.append(obj.y2 - obj.y1)
             st.at_border = edge
             for zone in self.zones:
                 inside = zone.polygon is None or self._on_area(obj, zone.polygon)
@@ -342,6 +385,7 @@ class TrafficAnalyzer:
                             # the right-hand side of a->b as seen on screen.
                             st.crossings[line.id] = (frame_index, timestamp, s_now > 0)
             st.last_point = pt
+            st.last_box = (obj.x1, obj.y1, obj.x2, obj.y2)
             st.last_span = self._contact_span(obj)
 
         self._expire(frame_index)
@@ -411,6 +455,40 @@ class TrafficAnalyzer:
                 visit.entered_from_outside = True
                 visit.outside_before = start
 
+    def facing(self, st: _TrackState) -> int:
+        """+1: the vehicle came towards the camera (we see its front); -1: it drove away
+        (we see its rear); 0: can't tell. For a fixed roadside camera, a vehicle coming
+        closer grows in the picture and moves down it; one driving away shrinks and moves
+        up. Size change is the main cue (camera-independent); vertical motion settles
+        vehicles whose size barely changes (e.g. far away or crossing the view)."""
+        if len(st.heights_first) >= 2 and len(st.heights_recent) >= 2 and len(st.heights_first) + st.hits > 4:
+            first = float(np.median(st.heights_first))
+            last = float(np.median(st.heights_recent))
+            if first > 0 and last > 0:
+                growth = math.log(last / first)
+                if abs(growth) >= FACING_MIN_GROWTH:
+                    return 1 if growth > 0 else -1
+        if st.first_point is not None and st.last_point is not None:
+            dy = (st.last_point[1] - st.first_point[1]) / self._size[1]
+            if abs(dy) >= FACING_MIN_DY:
+                return 1 if dy > 0 else -1
+        return 0
+
+    def _line_label(self, line: LineSpec, forward: bool, facing: int) -> str:
+        """Direction label of a crossing. "auto" lines: the crossing direction whose vehicles
+        mostly showed their front is "towards the camera" (label_forward, e.g. In); the
+        majority over all vehicles on the line overrules a single vehicle's noisy cue."""
+        if line.direction_mode != "auto":
+            return line.label_forward if forward else line.label_backward
+        votes = self._line_votes.get(line.id, {})
+        here, there = votes.get(forward, 0), votes.get(not forward, 0)
+        score = here - there if (here or there) else facing
+        if score == 0:
+            score = facing
+        if score == 0:
+            return f"{line.label_forward} / {line.label_backward} (unclear)"
+        return line.label_forward if score > 0 else line.label_backward
+
     def _anchor(self, obj: TrackedObject) -> Point:
         return obj.bottom_center if self.anchor == "bottom_center" else obj.center
 
@@ -420,10 +498,13 @@ class TrafficAnalyzer:
             return None
         w, h = self._size
         margin_x, margin_y = 0.05 * w, 0.05 * h
+        # A vehicle appearing at the picture edge is driving into view, not one that was
+        # hidden behind something mid-picture.
+        if self._touches_border(obj):
+            return None
         pt = self._anchor(obj)
-        diag = ((obj.x2 - obj.x1) ** 2 + (obj.y2 - obj.y1) ** 2) ** 0.5
-        max_dist = max(20.0, 1.5 * diag)
-        best, best_d = None, max_dist
+        new_h = max(1.0, obj.y2 - obj.y1)
+        best, best_d = None, float("inf")
         for st in self._tracks.values():
             gap = frame_index - st.last_seen_frame
             if st.track_id in seen or gap <= 0 or gap > self.relink_gap_frames or st.last_point is None:
@@ -437,8 +518,17 @@ class TrafficAnalyzer:
             px, py = lx + vx * gap, ly + vy * gap
             if not (0 <= px <= w and 0 <= py <= h):
                 continue  # it would have driven out of view by now
+            # Sizes must be plausible for the same vehicle a moment later (a 20 px car can't
+            # reappear as a 400 px one); the search radius follows the *lost* vehicle's size.
+            if st.last_box is not None:
+                lw, lh = st.last_box[2] - st.last_box[0], st.last_box[3] - st.last_box[1]
+                if not 0.5 <= new_h / max(1.0, lh) <= 2.0:
+                    continue
+                max_dist = max(20.0, 1.5 * (lw ** 2 + lh ** 2) ** 0.5)
+            else:
+                max_dist = max(20.0, 1.5 * ((obj.x2 - obj.x1) ** 2 + new_h ** 2) ** 0.5)
             d = ((pt[0] - px) ** 2 + (pt[1] - py) ** 2) ** 0.5
-            if d <= best_d:
+            if d <= max_dist and d <= best_d:
                 best, best_d = st, d
         return best
 
@@ -448,6 +538,14 @@ class TrafficAnalyzer:
             self._finalize(self._tracks.pop(tid))
 
     def finish(self) -> None:
+        self._finish_tracks()
+        # Relabel every crossing of "auto" lines with the final majority, so early vehicles
+        # (labelled when few votes existed) agree with the rest.
+        line_by_id = {ln.id: ln for ln in self.lines}
+        for lc, forward, facing in zip(self.line_crossings, self._crossing_sides, self._crossing_facing, strict=True):
+            lc.direction = self._line_label(line_by_id[lc.line_id], forward, facing)
+
+    def _finish_tracks(self) -> None:
         for st in self._tracks.values():
             self._finalize(st)
         self._tracks.clear()
@@ -472,12 +570,15 @@ class TrafficAnalyzer:
 
     def _close_edge_exits(self, st: _TrackState) -> None:
         """A track that ended while touching the picture edge drove out of view: for
-        areas it was still inside, that counts as leaving them."""
+        areas it was still inside, that counts as leaving them. This is the vehicle's
+        latest exit even if its box flickered out of the area earlier (a one-frame jitter
+        across the edge of the area must not hide the real crossing)."""
         if not st.at_border or st.last_point is None:
             return
         for visit in st.visits.values():
-            if visit.last_frame == st.last_seen_frame and not visit.left:
+            if visit.last_frame == st.last_seen_frame:
                 visit.left = True
+                visit.after_point, visit.after_frame = st.last_point, st.last_seen_frame
                 start = visit.outside_before or visit.entry_point
                 d = ((st.last_point[0] - start[0]) ** 2 + (st.last_point[1] - start[1]) ** 2) ** 0.5
                 visit.traversal = max(visit.traversal, d)
@@ -501,7 +602,10 @@ class TrafficAnalyzer:
         outside (or at the picture edge) count as reaching the area's outline."""
         polygon = self._zone_by_id[zone_id].polygon
         start = visit.outside_before if visit.entered_from_outside and visit.outside_before else visit.entry_point
-        end = visit.after_point if visit.left and visit.after_point else visit.exit_point
+        # Use the latest exit only if the vehicle has not come back in since (an early
+        # one-frame flicker out of the area is not where its path through it ends).
+        out_now = visit.left and visit.after_point is not None and visit.after_frame >= visit.last_frame
+        end = visit.after_point if out_now else visit.exit_point
         dist = ((end[0] - start[0]) ** 2 + (end[1] - start[1]) ** 2) ** 0.5
         if dist < self._pass_dist[zone_id]:
             return False
@@ -512,7 +616,7 @@ class TrafficAnalyzer:
         span = t1 - t0
         if span <= 0:
             return False
-        missing = (0.0 if visit.entered_from_outside else max(0.0, -t0)) + (0.0 if visit.left else max(0.0, t1 - dist))
+        missing = (0.0 if visit.entered_from_outside else max(0.0, -t0)) + (0.0 if out_now else max(0.0, t1 - dist))
         return missing <= (1 - CROSSING_COVERAGE) * span
 
     def note_motion(self, track_id: int, changed: bool) -> None:
@@ -550,6 +654,8 @@ class TrafficAnalyzer:
             return
         zone_by_id = {z.id: z for z in self.zones}
         self._close_edge_exits(st)
+        facing = self.facing(st)
+        facing_name = {1: "front", -1: "rear"}.get(facing)
         for zone_id, visit in st.visits.items():
             if not self._qualifies(visit, zone_id):
                 continue
@@ -567,6 +673,9 @@ class TrafficAnalyzer:
                     last_time=visit.last_time,
                     frames_in_zone=visit.frames,
                     mean_confidence=round(st.mean_confidence, 4),
+                    facing=facing_name,
+                    class_confidence=st.class_confidence,
+                    needs_review=st.needs_review,
                 )
             )
         mv = self._movement(st)
@@ -579,17 +688,24 @@ class TrafficAnalyzer:
         line_by_id = {ln.id: ln for ln in self.lines}
         for line_id, (frame, t, forward) in st.crossings.items():
             line = line_by_id[line_id]
+            votes = self._line_votes.setdefault(line_id, {True: 0, False: 0})
+            votes[forward] += facing
             self.line_crossings.append(
                 LineCrossing(
                     line_id=line.id,
                     line_name=line.name,
                     track_id=st.track_id,
                     vehicle_type=vtype,
-                    direction=line.label_forward if forward else line.label_backward,
+                    direction=self._line_label(line, forward, facing),
                     frame=frame,
                     time=t,
+                    facing=facing_name,
+                    class_confidence=st.class_confidence,
+                    needs_review=st.needs_review,
                 )
             )
+            self._crossing_sides.append(forward)
+            self._crossing_facing.append(facing)
 
     def _movement(self, st: _TrackState):
         """(origin zone, visit), (destination zone, visit) or None."""
@@ -642,8 +758,7 @@ class TrafficAnalyzer:
                 if self._qualifies(visit, zone_id):
                     add(zone_id, vtype, self._direction(visit.entry_point, visit.exit_point))
             for line_id, (_, _, forward) in st.crossings.items():
-                ln = line_by_id[line_id]
-                add(line_id, vtype, ln.label_forward if forward else ln.label_backward)
+                add(line_id, vtype, self._line_label(line_by_id[line_id], forward, self.facing(st)))
             mv = self._movement(st)
             if mv is not None:
                 (o, _), (d, _) = mv
