@@ -57,7 +57,7 @@ export default function BatchNewPage() {
     <div className="space-y-4">
       <div>
         <Link to="/" className="text-sm text-ink-3 hover:underline">← Videos</Link>
-        <h1 className="text-lg font-semibold">Run {videos.length} video{videos.length === 1 ? "" : "s"} as a batch</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Run {videos.length} video{videos.length === 1 ? "" : "s"} as a batch</h1>
         <p className="text-xs text-ink-3">
           {formatDuration(total)} of video in total. Videos are analysed one after another in this order, each with its
           own areas and lines and its own report.
@@ -67,7 +67,7 @@ export default function BatchNewPage() {
 
       <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
         <section className="card overflow-x-auto p-4">
-          <h2 className="mb-2 font-semibold">Videos</h2>
+          <h2 className="mb-2 font-bold">Videos</h2>
           {withoutAreas > 0 && (
             <div className="mb-3 rounded-lg border border-line p-2.5 text-sm">
               <label className="flex flex-wrap items-center gap-2">

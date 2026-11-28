@@ -55,7 +55,7 @@ export default function NameRegionDialog({ kind, color, defaultName, existingNam
       >
         <div className="flex items-center gap-2">
           <span className="h-4 w-4 rounded" style={{ background: color }} />
-          <h2 id="name-region-title" className="font-semibold">
+          <h2 id="name-region-title" className="font-bold">
             {kind === "polygon" ? "Name this road / area" : "Name this counting line"}
           </h2>
         </div>

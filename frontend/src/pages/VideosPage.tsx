@@ -103,7 +103,7 @@ export default function VideosPage() {
           addFiles(e.dataTransfer.files);
         }}
       >
-        <h1 className="text-lg font-semibold">Upload traffic videos</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Upload traffic videos</h1>
         <p className="max-w-lg text-sm text-ink-2">
           Drop one or many videos here (MP4, MOV, AVI, MKV, WebM). Then draw the roads to count on each video — or
           leave a video without areas to count its whole frame — select them below and run them all as a batch.
@@ -135,7 +135,7 @@ export default function VideosPage() {
 
       <section>
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto font-semibold">
+          <h2 className="mr-auto font-bold">
             Videos {videos && <span className="font-normal text-ink-3">· {videos.length}</span>}
           </h2>
           {videos && videos.length > 0 && (
@@ -273,7 +273,7 @@ function ImportFolder({ onImported, onError }: { onImported: () => void; onError
   return (
     <section className="card p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto font-semibold">
+        <h2 className="mr-auto font-bold">
           Import folder <span className="font-normal text-ink-3">· {listing.files.length} videos, {fresh.length} new</span>
         </h2>
         <button className="btn px-2 py-1 text-sm" onClick={() => { refresh(); setOpen(!open); }}>{open ? "Hide" : "Show files"}</button>

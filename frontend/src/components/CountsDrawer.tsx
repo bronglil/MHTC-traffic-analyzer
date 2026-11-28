@@ -49,7 +49,7 @@ export default function CountsDrawer({ analysis }: { analysis: Analysis }) {
       >
         <header className="flex items-center justify-between border-b border-line px-4 py-3">
           <div>
-            <h2 className="font-semibold">{live ? "Live counts" : "Vehicle counts"}</h2>
+            <h2 className="font-bold">{live ? "Live counts" : "Vehicle counts"}</h2>
             <p className="text-xs text-ink-3">
               {live ? "Updating as the video is processed (provisional)" : analysis.status === "completed" ? "Final results" : analysis.status}
             </p>

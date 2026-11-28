@@ -154,7 +154,7 @@ export default function WorkspacePage() {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <Link to="/" className="text-sm text-ink-3 hover:underline">← Videos</Link>
-          <h1 className="text-lg font-semibold">{video.original_name}</h1>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{video.original_name}</h1>
           <p className="text-xs text-ink-3">
             {video.width}×{video.height} · {video.fps.toFixed(2)} fps · {video.frame_count} frames ·{" "}
             {formatDuration(video.duration_seconds)}
@@ -217,7 +217,7 @@ export default function WorkspacePage() {
 
         <aside className="space-y-4">
           <section className="card p-4">
-            <h2 className="mb-2 font-semibold">Areas &amp; lines</h2>
+            <h2 className="mb-2 font-bold">Areas &amp; lines</h2>
             <label className={`mb-2 flex items-center gap-2 rounded-lg border border-line px-2.5 py-2 text-sm ${wholeFrameForced ? "opacity-80" : ""}`}>
               <input
                 type="checkbox"
@@ -280,7 +280,7 @@ export default function WorkspacePage() {
           </section>
 
           <section className="card p-4">
-            <h2 className="mb-2 font-semibold">Analyses</h2>
+            <h2 className="mb-2 font-bold">Analyses</h2>
             {analyses.length === 0 ? (
               <p className="text-xs text-ink-3">No analyses yet.</p>
             ) : (

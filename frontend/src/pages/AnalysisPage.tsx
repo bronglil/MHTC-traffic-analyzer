@@ -63,7 +63,7 @@ export default function AnalysisPage() {
               </Link>
             )}
           </div>
-          <h1 className="flex items-center gap-2 text-lg font-semibold">
+          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
             Analysis results <StatusBadge status={analysis.status} progress={analysis.progress} />
           </h1>
           <p className="text-xs text-ink-3">
@@ -229,10 +229,12 @@ function Dashboard({ analysis, summary }: { analysis: Analysis; summary: Summary
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-1 border-b border-line" role="tablist" aria-label="Results">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Results">
         {tabs.filter((t) => t.show).map((t) => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === t.key ? "border-accent font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink"}`}>
+            className={`rounded-md border-2 border-edge px-3 py-1.5 text-sm font-bold transition-transform ${tab === t.key
+              ? "translate-x-[2px] translate-y-[2px] bg-accent text-accent-ink"
+              : "bg-surface-1 text-ink shadow-[3px_3px_0_0_var(--shadow-color)] hover:-translate-x-px hover:-translate-y-px"}`}>
             {t.label}
           </button>
         ))}
@@ -241,7 +243,7 @@ function Dashboard({ analysis, summary }: { analysis: Analysis; summary: Summary
       {!noResults && tab !== "video" && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" aria-label="Filters">
           <label className="flex items-center gap-2">
-            <span className="text-ink-3">Area / line</span>
+            <span className="whitespace-nowrap font-bold text-ink-2">Area / line</span>
             <select className="input w-auto py-1" value={areaFilter} onChange={(e) => setAreaFilter(e.target.value)}
               aria-label="Filter by area or line">
               <option value="">All</option>
@@ -249,7 +251,7 @@ function Dashboard({ analysis, summary }: { analysis: Analysis; summary: Summary
             </select>
           </label>
           <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by vehicle type">
-            <span className="mr-1 text-ink-3">Vehicle types</span>
+            <span className="mr-1 font-bold text-ink-2">Vehicle types</span>
             {allTypes.map((t) => {
               const on = typeFilter.has(t);
               return (
@@ -310,7 +312,7 @@ function Dashboard({ analysis, summary }: { analysis: Analysis; summary: Summary
 
       {tab === "types" && (
         <section className="card p-4">
-          <h2 className="mb-3 font-semibold">Vehicles by area &amp; type</h2>
+          <h2 className="mb-3 font-bold">Vehicles by area &amp; type</h2>
           <StackedBars rows={[...areas, ...lines.map((l) => ({ ...l, name: `${l.name} (line)` }))]} />
         </section>
       )}
@@ -325,7 +327,7 @@ function Dashboard({ analysis, summary }: { analysis: Analysis; summary: Summary
             const items = DIRECTION_ORDER.filter((d) => byDir[d]).map((d) => ({ label: directionLabel(d), value: byDir[d] }));
             return (
               <section key={a.name} className="card p-4">
-                <h2 className="mb-3 font-semibold">{a.name} <span className="font-normal text-ink-3">· {sum(byDir)}</span></h2>
+                <h2 className="mb-3 font-bold">{a.name} <span className="font-normal text-ink-3">· {sum(byDir)}</span></h2>
                 {items.length ? <SimpleBars items={items} /> : <p className="text-sm text-ink-3">No vehicles.</p>}
                 {typeFilter.size > 0 && !src.by_direction_type && (
                   <p className="mt-2 text-xs text-ink-3">This analysis predates per-type directions: showing all types.</p>
@@ -341,7 +343,7 @@ function Dashboard({ analysis, summary }: { analysis: Analysis; summary: Summary
         <div className="space-y-4">
           {sources.filter((s) => !areaFilter || s.key === areaFilter).map((s) => (
             <section key={s.key} className="card p-4">
-              <h2 className="mb-3 font-semibold">{s.label} <span className="font-normal text-ink-3">· per {formatBin(summary.time_bin_seconds)}</span></h2>
+              <h2 className="mb-3 font-bold">{s.label} <span className="font-normal text-ink-3">· per {formatBin(summary.time_bin_seconds)}</span></h2>
               <TimeColumns rows={fillTimeRows(summary, s.key).map((r) => ({ ...r, by_type: pick(r.by_type) }))} />
             </section>
           ))}
@@ -356,7 +358,7 @@ function Dashboard({ analysis, summary }: { analysis: Analysis; summary: Summary
 
       {tab === "lines" && (
         <section className="card p-4">
-          <h2 className="mb-3 font-semibold">Counting lines by direction</h2>
+          <h2 className="mb-3 font-bold">Counting lines by direction</h2>
           <StackedBars rows={lines.flatMap((l) =>
             Object.entries(summary.lines.find((x) => x.name === l.name)?.by_direction_type ?? {}).map(([d, byType]) => ({
               name: `${l.name} · ${d}`, by_type: pick(byType),
@@ -367,7 +369,7 @@ function Dashboard({ analysis, summary }: { analysis: Analysis; summary: Summary
 
       {tab === "movements" && (
         <section className="card p-4">
-          <h2 className="mb-3 font-semibold">Movements (from road → to road)</h2>
+          <h2 className="mb-3 font-bold">Movements (from road → to road)</h2>
           <StackedBars rows={movements.map((m) => ({
             name: `${m.from} → ${m.to}`,
             by_type: pick(m.by_type),
@@ -389,7 +391,7 @@ function SummaryTable({ rows }: { rows: { name: string; total: number; by_type: 
   const types = presentTypes(rows);
   return (
     <section className="card overflow-x-auto p-4">
-      <h2 className="mb-3 font-semibold">Summary table</h2>
+      <h2 className="mb-3 font-bold">Summary table</h2>
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-line text-left text-xs text-ink-3">
@@ -480,7 +482,7 @@ function VehicleTable({ analysisId, zoneId, types }: { analysisId: string; zoneI
   const visible = all.slice(page * size, (page + 1) * size);
   return (
     <section className="card overflow-x-auto p-4">
-      <h2 className="mb-3 font-semibold">Counted vehicles <span className="font-normal text-ink-3">· {total} area events</span></h2>
+      <h2 className="mb-3 font-bold">Counted vehicles <span className="font-normal text-ink-3">· {total} area events</span></h2>
       {total === 0 ? <p className="text-sm text-ink-3">No vehicles match the filters.</p> : (
         <table className="w-full text-sm">
           <thead>

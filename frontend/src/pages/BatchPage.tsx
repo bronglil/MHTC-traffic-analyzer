@@ -45,7 +45,7 @@ export default function BatchPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link to="/batches" className="text-sm text-ink-3 hover:underline">← Batches</Link>
-          <h1 className="text-lg font-semibold">{batch.name}</h1>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{batch.name}</h1>
           <p className="text-xs text-ink-3">
             {batch.videos} videos · {formatDuration(batch.total_video_seconds)} of video ·{" "}
             {SPEED_LABELS[batch.settings.speed ?? "accurate"] ?? batch.settings.speed} speed · counting vehicles that{" "}
@@ -96,7 +96,7 @@ export default function BatchPage() {
         <div className="mb-3 flex flex-wrap gap-1" role="tablist" aria-label="Filter videos">
           {FILTERS.filter((f) => f.key === "all" || c[f.key as AnalysisStatus] > 0).map((f) => (
             <button key={f.key} role="tab" aria-selected={filter === f.key}
-              className={`rounded-full px-3 py-1 text-sm ${filter === f.key ? "bg-accent text-white" : "bg-surface text-ink-2"}`}
+              className={`rounded-full border-2 border-edge px-3 py-1 text-sm font-bold ${filter === f.key ? "bg-accent text-accent-ink" : "bg-surface-1 text-ink-2"}`}
               onClick={() => setFilter(f.key)}>
               {f.label} <span className="tabular-nums opacity-75">{f.key === "all" ? items.length : c[f.key as AnalysisStatus]}</span>
             </button>

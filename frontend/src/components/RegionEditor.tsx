@@ -221,8 +221,11 @@ export default function RegionEditor({
                 onClick={select}
                 onTap={select}
               />
-              {region.kind === "line" && <DirectionArrow points={points.map(toPx) as [number, number][]} color={color}
-                label={region.label_forward} />}
+              {region.kind === "line" && (region.direction_mode === "auto"
+                ? <AutoDirectionTag points={points.map(toPx) as [number, number][]} color={color}
+                    label={`${region.label_forward} / ${region.label_backward}: automatic`} />
+                : <DirectionArrow points={points.map(toPx) as [number, number][]} color={color}
+                    label={region.label_forward} />)}
               <Text x={lx + 6} y={ly + 6} text={region.name} fontSize={13} fontStyle="bold" fill="#fff"
                 shadowColor="#000" shadowBlur={4} shadowOpacity={0.9} listening={false} />
               {selected && editing &&
@@ -300,6 +303,20 @@ export default function RegionEditor({
         })()}
       </Layer>
     </Stage>
+  );
+}
+
+/** Automatic In/Out line: no fixed arrow, since the direction is worked out from front/rear. */
+function AutoDirectionTag({ points, color, label }: { points: [number, number][]; color: string; label: string }) {
+  if (points.length < 2) return null;
+  const [[ax, ay], [bx, by]] = points;
+  return (
+    <Group listening={false}>
+      <Circle x={ax} y={ay} radius={3} fill={color} />
+      <Circle x={bx} y={by} radius={3} fill={color} />
+      <Text x={(ax + bx) / 2 - 60} y={(ay + by) / 2 + 6} width={120} align="center" text={`⇅ ${label}`}
+        fontSize={11} fill="#fff" shadowColor="#000" shadowBlur={3} shadowOpacity={0.9} />
+    </Group>
   );
 }
 

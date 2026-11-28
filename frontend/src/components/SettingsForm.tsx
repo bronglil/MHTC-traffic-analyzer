@@ -30,8 +30,8 @@ export const DEFAULT_SETTINGS: AnalysisSettings = {
 export const SPEED_OPTIONS: { value: Speed; label: string; hint: string }[] = [
   { value: "accurate", label: "Accurate", hint: "every frame · slowest" },
   { value: "balanced", label: "Balanced", hint: "~15 frames per second of video · about 2× faster" },
-  { value: "fast", label: "Fast", hint: "~10 frames/s, no tile scan · about 3–5× faster" },
-  { value: "fastest", label: "Fastest", hint: "~6 frames/s at 640 px · about 5–10× faster" },
+  { value: "fast", label: "Fast", hint: "~10 frames/s, no tile scan · about 2.5× faster (more on HD)" },
+  { value: "fastest", label: "Fastest", hint: "~6 frames/s at 640 px · about 3× faster (more on HD)" },
 ];
 
 export const SPEED_LABELS: Record<Speed, string> = Object.fromEntries(SPEED_OPTIONS.map((o) => [o.value, o.label])) as Record<Speed, string>;
@@ -62,11 +62,13 @@ export default function SettingsForm({ settings, setSettings, meta, video }: {
         <div className="mt-1 grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Processing speed">
           {SPEED_OPTIONS.map((o) => (
             <label key={o.value} title={o.hint}
-              className={`cursor-pointer rounded-lg border px-2 py-1.5 text-sm ${settings.speed === o.value ? "border-accent bg-surface" : "border-line"}`}>
+              className={`cursor-pointer rounded-md border-2 border-edge px-2 py-1.5 text-sm transition-transform ${settings.speed === o.value
+                ? "translate-x-[2px] translate-y-[2px] bg-accent text-accent-ink"
+                : "bg-surface-1 shadow-[3px_3px_0_0_var(--shadow-color)] hover:-translate-x-px hover:-translate-y-px"}`}>
               <input type="radio" name="speed" className="sr-only" checked={settings.speed === o.value}
                 onChange={() => set("speed", o.value)} />
               <span className="font-medium">{o.label}</span>
-              <span className="block text-[11px] leading-tight text-ink-3">{o.hint}</span>
+              <span className="block text-[11px] leading-tight opacity-75">{o.hint}</span>
             </label>
           ))}
         </div>
@@ -75,7 +77,7 @@ export default function SettingsForm({ settings, setSettings, meta, video }: {
         )}
       </fieldset>
 
-      <h2 className="font-semibold">Vehicle types</h2>
+      <h2 className="font-bold">Vehicle types</h2>
       <div className="grid grid-cols-2 gap-1.5">
         {VEHICLE_TYPES.map((t) => (
           <label key={t} className="flex items-center gap-2 text-sm" title={VEHICLE_HINTS[t]}>
