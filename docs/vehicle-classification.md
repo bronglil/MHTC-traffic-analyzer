@@ -133,6 +133,39 @@ and its crossing is labelled **In** or **Out** (rename them as you like):
   Such crossings are reported as *unclear* instead of guessed. For those cameras choose
   **By the side of the line crossed to** when naming the line.
 
+### Tested on real footage
+
+| Clip | What was checked | Result |
+|---|---|---|
+| **M62 motorway**, footbridge camera (UK, Wikimedia Commons, CC BY-SA 3.0), 30.7 s | One automatic line across both carriageways. Every crossing counted independently on a *time-slice* image (the pixel row at the line, frame after frame: each vehicle is one streak). Front/rear checked on crops by **UK number-plate colour** (white front, yellow rear). | **16 / 16 counted** (10 In, 6 Out) and **16 / 16 front/rear right**, on all four tracker / frame-skip settings. Kept as a permanent test (`tests/data/videos/m62_footbridge.*`). |
+| **Pexels 2944631** (UK street, 4K), stationary part 0–16 s | Same method | **4 / 4 counted, 4 / 4 front/rear right** |
+| M62 cut into **3 videos of one site**, line drawn **on the first only**, run as a batch in the app | Each part against the time-slice count | Part 1: In 5, Out 4 · Part 2: In 2, Out 1 · Part 3: In 2, Out 1: **all exact** |
+
+![Front/rear check: system verdicts on every vehicle crossing the M62 line](img/m62-front-rear-check.jpg)
+
+*Every vehicle that crossed the M62 line, labelled with the system's verdict. Rear views show
+yellow plates and tail lights; front views show white plates and grilles.*
+
+![Time-slice at the line](img/m62-time-slice.jpg)
+
+*Time-slice at the line (time runs downwards): each streak is one vehicle crossing. Left
+carriageway, 6 going away; right carriageway, 10 coming towards the camera.*
+
+![One line on the first video of a site is used by the others](img/same-site-batch.png)
+
+These real clips found two counting bugs, both now fixed and covered by tests:
+
+- A vehicle **driving into view** at the bottom of the picture was joined onto the track of a
+  small car further up the road whose tracking had just dropped out, so one car counted twice
+  (a false In and the real Out). Re-linking now ignores vehicles entering at the picture edge,
+  requires plausible sizes, and searches only around the lost vehicle's own size.
+- An estate car was detected as both a **car and a truck** with near-identical boxes, and both
+  were tracked, so it counted twice. Duplicate boxes are now removed across classes; the class is
+  decided per vehicle afterwards.
+
+The camera in the 4K clip moves after 16 s (it's on a bus). Front/rear from motion needs a
+**fixed** camera, as survey cameras are.
+
 ## Fixed overhead cameras: the motion detector
 
 For fixed overhead cameras without a suitable model, **Detector → Motion** finds moving

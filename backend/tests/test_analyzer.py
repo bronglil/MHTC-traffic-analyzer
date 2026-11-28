@@ -471,3 +471,28 @@ def test_early_flicker_out_of_an_area_does_not_hide_the_crossing():
     for f in range(40, 46):
         a.update(f, f / 10, [])
     assert [c.track_id for c in a.zone_counts] == [1]
+
+
+def test_vehicle_driving_into_view_is_not_relinked_to_a_distant_lost_car():
+    """Real 4K clip: a small distant car's track dropped out just as a large car overtook the
+    camera and entered at the bottom of the picture. The new car must not take over the
+    distant car's track (that made one car count twice: a false In and the real Out)."""
+    gate = LineSpec("gate", "Gate", (0, 890), (2560, 890), "In", "Out", direction_mode="auto")
+    a = TrafficAnalyzer((2560, 1440), [], [gate], track_timeout_frames=90, relink_gap_frames=60)
+    for f in range(30):  # distant parked car, ~20 px
+        a.update(f, f / 30, [TrackedObject(82, 1101, 604, 1121, 625, 0.3, "car")])
+    for i, f in enumerate(range(34, 80)):  # red car enters at the bottom edge and drives away
+        y2 = 1436 - i * 15
+        h = 410 - i * 6
+        a.update(f, f / 30, [TrackedObject(88, 1300, y2 - h, 1300 + 1.8 * h, y2, 0.9, "car")])
+    a.finish()
+    assert [(c.track_id, c.direction, c.facing) for c in a.line_crossings] == [(88, "Out", "rear")]
+
+
+def test_occluded_vehicle_of_similar_size_is_still_relinked():
+    a = TrafficAnalyzer((1000, 600), [], [], relink_gap_frames=30)
+    for f in range(10):
+        a.update(f, f / 25, [TrackedObject(1, 300 + 10 * f, 300, 360 + 10 * f, 340, 0.9, "car")])
+    for f in range(15, 25):  # hidden for 5 frames, back with a new id where it was heading
+        a.update(f, f / 25, [TrackedObject(2, 300 + 10 * f, 302, 362 + 10 * f, 343, 0.9, "car")])
+    assert a._alias.get(2) == 1

@@ -109,7 +109,8 @@ too.
 1. **Upload**: drop or choose many videos at once on the **Videos** page. They upload one after another.
    For very large files, use the import folder instead (below).
 2. **Draw**: open each video and draw its roads. **Next →** / **← Previous** step through the videos.
-   **A folder of videos from one site: draw the line (or roads) on the first video only.** When you run
+   **A folder of videos from one site: draw the line (or roads) on the first video only**
+   ([tested on real M62 footage](docs/vehicle-classification.md#tested-on-real-footage)). When you run
    the batch, every video without its own lines uses those (*Same site* on the batch page, chosen
    automatically). Positions are stored relative to the picture, so they fit every video from the same
    camera position at any resolution. You can also copy them onto a video with **Copy areas from another

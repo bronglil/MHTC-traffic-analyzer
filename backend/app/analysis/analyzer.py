@@ -180,6 +180,7 @@ class _TrackState:
     max_travel: float = 0.0  # furthest distance from the first position (pixels)
     at_border: bool = False  # last box touched the picture edge (vehicle driving out of view)
     last_point: Point | None = None
+    last_box: tuple[float, float, float, float] | None = None
     # Previous road-contact segment (the vehicle's width on the road), so a car
     # that jumps a small area between samples is still seen to cross it.
     last_span: tuple[Point, Point] | None = None
@@ -376,6 +377,7 @@ class TrafficAnalyzer:
                             # the right-hand side of a->b as seen on screen.
                             st.crossings[line.id] = (frame_index, timestamp, s_now > 0)
             st.last_point = pt
+            st.last_box = (obj.x1, obj.y1, obj.x2, obj.y2)
             st.last_span = self._contact_span(obj)
 
         self._expire(frame_index)
@@ -488,10 +490,13 @@ class TrafficAnalyzer:
             return None
         w, h = self._size
         margin_x, margin_y = 0.05 * w, 0.05 * h
+        # A vehicle appearing at the picture edge is driving into view, not one that was
+        # hidden behind something mid-picture.
+        if self._touches_border(obj):
+            return None
         pt = self._anchor(obj)
-        diag = ((obj.x2 - obj.x1) ** 2 + (obj.y2 - obj.y1) ** 2) ** 0.5
-        max_dist = max(20.0, 1.5 * diag)
-        best, best_d = None, max_dist
+        new_h = max(1.0, obj.y2 - obj.y1)
+        best, best_d = None, float("inf")
         for st in self._tracks.values():
             gap = frame_index - st.last_seen_frame
             if st.track_id in seen or gap <= 0 or gap > self.relink_gap_frames or st.last_point is None:
@@ -505,8 +510,17 @@ class TrafficAnalyzer:
             px, py = lx + vx * gap, ly + vy * gap
             if not (0 <= px <= w and 0 <= py <= h):
                 continue  # it would have driven out of view by now
+            # Sizes must be plausible for the same vehicle a moment later (a 20 px car can't
+            # reappear as a 400 px one); the search radius follows the *lost* vehicle's size.
+            if st.last_box is not None:
+                lw, lh = st.last_box[2] - st.last_box[0], st.last_box[3] - st.last_box[1]
+                if not 0.5 <= new_h / max(1.0, lh) <= 2.0:
+                    continue
+                max_dist = max(20.0, 1.5 * (lw ** 2 + lh ** 2) ** 0.5)
+            else:
+                max_dist = max(20.0, 1.5 * ((obj.x2 - obj.x1) ** 2 + new_h ** 2) ** 0.5)
             d = ((pt[0] - px) ** 2 + (pt[1] - py) ** 2) ** 0.5
-            if d <= best_d:
+            if d <= max_dist and d <= best_d:
                 best, best_d = st, d
         return best
 
