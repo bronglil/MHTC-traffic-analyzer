@@ -338,7 +338,7 @@ To keep a hand-counted clip as an automatic test, put `myclip.mp4` and `myclip.j
 ## Local development
 
 ```bash
-# Backend (Python 3.11+)
+# Backend (Python 3.13: the version the tests and the Docker image use)
 cd backend
 pip install -r requirements-dev.txt
 uvicorn app.main:app --reload          # http://localhost:8000/docs; uses SQLite + an embedded worker
