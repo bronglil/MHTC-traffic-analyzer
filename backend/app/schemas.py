@@ -149,6 +149,10 @@ class AnalysisSettings(BaseModel):
         False, description="Also count vehicles that never move (parked cars); off = moving traffic only")
     time_bin_seconds: int = Field(60, ge=1, le=86400)
     generate_annotated_video: bool = False
+    vehicle_photos: bool = Field(True, description="Save a photo of every counted vehicle for the report")
+    anpr: Literal["off", "on", "hashed"] = Field(
+        "off", description="Read number plates of counted vehicles. 'hashed' keeps only an anonymised code that "
+                           "still matches the same vehicle across videos (plates are personal data)")
     annotated_video_layout: Literal["overlay", "pipeline"] = "overlay"
 
     @field_validator("vehicle_types")

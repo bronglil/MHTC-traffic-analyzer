@@ -1,0 +1,181 @@
+{
+  "video": "m62_footbridge_180p.mp4",
+  "source": "Wikimedia Commons, 'M62 motorway from the Greystone Road footbridge.ogv' (https://commons.wikimedia.org/wiki/File:M62_motorway_from_the_Greystone_Road_footbridge.ogv); scaled down to 320x180 (low-quality camera test), re-encoded to H.264",
+  "license": "CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/); see the source page for the author",
+  "description": "The M62 clip at 320x180: a low-resolution camera. Same vehicles and expected counts as m62_footbridge.json.",
+  "camera": "oblique",
+  "ground_truth_method": "Every crossing of the line counted on a time-slice image of the pixel row at the line (independent of the detector); front/rear of every vehicle checked on full-resolution crops by number-plate colour (UK: white front plates, yellow rear plates) and lights.",
+  "vehicles": [
+    {
+      "id": 1,
+      "type": "car",
+      "colour": "silver",
+      "crosses_gate_at_s": 1.1,
+      "heading": "away from the camera (rear, Out)",
+      "plate_seen": "yellow (rear)"
+    },
+    {
+      "id": 2,
+      "type": "car",
+      "colour": "dark grey",
+      "crosses_gate_at_s": 4.8,
+      "heading": "towards the camera (front, In)",
+      "plate_seen": "white (front)"
+    },
+    {
+      "id": 3,
+      "type": "car",
+      "colour": "blue",
+      "crosses_gate_at_s": 5.6,
+      "heading": "away from the camera (rear, Out)",
+      "plate_seen": "yellow (rear)"
+    },
+    {
+      "id": 4,
+      "type": "car",
+      "colour": "red",
+      "crosses_gate_at_s": 5.6,
+      "heading": "away from the camera (rear, Out)",
+      "plate_seen": "yellow (rear)"
+    },
+    {
+      "id": 5,
+      "type": "car",
+      "colour": "black",
+      "crosses_gate_at_s": 6.0,
+      "heading": "towards the camera (front, In)",
+      "plate_seen": "white (front)"
+    },
+    {
+      "id": 6,
+      "type": "car",
+      "colour": "red",
+      "crosses_gate_at_s": 6.9,
+      "heading": "away from the camera (rear, Out)",
+      "plate_seen": "yellow (rear)"
+    },
+    {
+      "id": 7,
+      "type": "car",
+      "colour": "dark grey",
+      "crosses_gate_at_s": 8.0,
+      "heading": "towards the camera (front, In)",
+      "plate_seen": "white (front)"
+    },
+    {
+      "id": 8,
+      "type": "car",
+      "colour": "silver",
+      "crosses_gate_at_s": 8.1,
+      "heading": "towards the camera (front, In)",
+      "plate_seen": "white (front)"
+    },
+    {
+      "id": 9,
+      "type": "car",
+      "colour": "black",
+      "crosses_gate_at_s": 9.6,
+      "heading": "towards the camera (front, In)",
+      "plate_seen": "white (front)"
+    },
+    {
+      "id": 10,
+      "type": "car",
+      "colour": "black",
+      "crosses_gate_at_s": 12.4,
+      "heading": "away from the camera (rear, Out)",
+      "plate_seen": "yellow (rear)"
+    },
+    {
+      "id": 11,
+      "type": "car",
+      "colour": "orange",
+      "crosses_gate_at_s": 12.9,
+      "heading": "towards the camera (front, In)",
+      "plate_seen": "white (front)"
+    },
+    {
+      "id": 12,
+      "type": "car",
+      "colour": "light blue",
+      "crosses_gate_at_s": 16.4,
+      "heading": "towards the camera (front, In)",
+      "plate_seen": "white (front)"
+    },
+    {
+      "id": 13,
+      "type": "car",
+      "colour": "silver",
+      "crosses_gate_at_s": 22.3,
+      "heading": "towards the camera (front, In)",
+      "plate_seen": "white (front)"
+    },
+    {
+      "id": 14,
+      "type": "car",
+      "colour": "silver",
+      "crosses_gate_at_s": 23.5,
+      "heading": "towards the camera (front, In)",
+      "plate_seen": "white (front)"
+    },
+    {
+      "id": 15,
+      "type": "car",
+      "colour": "silver estate",
+      "crosses_gate_at_s": 28.7,
+      "heading": "away from the camera (rear, Out)",
+      "plate_seen": "yellow (rear)"
+    },
+    {
+      "id": 16,
+      "type": "car",
+      "colour": "black",
+      "crosses_gate_at_s": 30.4,
+      "heading": "towards the camera (front, In)",
+      "plate_seen": "white (front)"
+    }
+  ],
+  "regions": [
+    {
+      "id": "gate",
+      "name": "Gate",
+      "kind": "line",
+      "points": [
+        [
+          0.0,
+          0.75
+        ],
+        [
+          1.0,
+          0.75
+        ]
+      ],
+      "label_forward": "In",
+      "label_backward": "Out",
+      "direction_mode": "auto"
+    }
+  ],
+  "expected": {
+    "lines": {
+      "Gate": {
+        "In": 10,
+        "Out": 6
+      }
+    }
+  },
+  "configs": [
+    {
+      "name": "yolo11n-180p",
+      "detector": "yolo",
+      "model": "yolo11n.pt",
+      "count_rule": "crossing",
+      "trackers": [
+        "bytetrack"
+      ],
+      "strides": [
+        1
+      ],
+      "note": "Low resolution: cars are about 10-25 px"
+    }
+  ]
+}

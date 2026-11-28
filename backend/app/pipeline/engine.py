@@ -15,7 +15,9 @@ from typing import Any
 import numpy as np
 
 from app.analysis.analyzer import WHOLE_FRAME_ZONE_ID, LineSpec, TrafficAnalyzer, ZoneSpec
+from app.pipeline.anpr import PlateReader
 from app.pipeline.annotate import StageRenderer, VideoAnnotator
+from app.pipeline.evidence import VehicleEvidence
 from app.pipeline.classifier import ClassRefiner, PassThroughRefiner
 from app.pipeline.detector import Detector, MotionDetector
 from app.pipeline.enhance import LowLightEnhancer
@@ -57,6 +59,9 @@ class PipelineConfig:
     track_timeout_seconds: float = 3.0
     annotated_video_path: str | None = None
     annotated_video_layout: str = "overlay"  # "overlay" | "pipeline"
+    vehicle_photos_dir: str | None = None  # save a photo of every counted vehicle here (<track>.jpg)
+    anpr: str = "off"  # off | on | hashed: read number plates of counted vehicles (see anpr.py)
+    anpr_salt: str = ""  # hashed mode: salt, so hashes match only within one installation
 
 
 @dataclass
@@ -101,6 +106,13 @@ def build_specs(
     return zones, lines
 
 
+def _new_records(analyzer: TrafficAnalyzer, seen: list[int]) -> list:
+    """Records the analyzer counted since the last call (its lists only grow)."""
+    new = analyzer.zone_counts[seen[0]:] + analyzer.line_crossings[seen[1]:]
+    seen[0], seen[1] = len(analyzer.zone_counts), len(analyzer.line_crossings)
+    return new
+
+
 def run_pipeline(
     video_path: str,
     config: PipelineConfig,
@@ -131,6 +143,10 @@ def run_pipeline(
         relink_gap_frames=round(config.relink_gap_seconds * info.fps),
     )
     renderer = StageRenderer(zones, lines, anchor=config.anchor)
+    plates = PlateReader(config.anpr, salt=config.anpr_salt) if config.anpr in ("on", "hashed") else None
+    evidence = VehicleEvidence(config.vehicle_photos_dir, plates,
+                               forget_after=max(1, int(config.track_timeout_seconds * info.fps)) * 2)
+    seen_counts = [0, 0]  # zone / line records already given their evidence
     # Background subtraction must not see per-frame contrast changes.
     enhancer = LowLightEnhancer("off" if isinstance(detector, MotionDetector) else config.low_light)
     annotator = None
@@ -160,6 +176,10 @@ def run_pipeline(
             tracked = tracker.update(detections, frame.image)         # Tracking
             classified = refiner.refine(tracked, frame.image)         # Classification
             analyzer.update(frame.index, frame.timestamp, classified)  # ROI analysis + counting
+            if evidence.active:  # photos / number plates of counted vehicles
+                evidence.observe(frame.index, frame.image, [
+                    (analyzer._alias.get(o.track_id, o.track_id), (o.x1, o.y1, o.x2, o.y2)) for o in classified])
+                evidence.attach(_new_records(analyzer, seen_counts))
             gray = to_gray(frame.image)
             if prev_gray is not None:
                 for obj in classified:
@@ -191,6 +211,8 @@ def run_pipeline(
             annotator.close()
 
     analyzer.finish()
+    if evidence.active:
+        evidence.attach(_new_records(analyzer, seen_counts))
     if on_progress:
         on_progress(1.0, (end_f or start_f + processed) - 1, analyzer.live_breakdown())
     return PipelineResult(

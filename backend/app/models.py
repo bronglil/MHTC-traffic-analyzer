@@ -140,6 +140,10 @@ class ZoneCountRecord(Base):
     facing: Mapped[str | None] = mapped_column(String(8), nullable=True)  # front / rear
     class_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     needs_review: Mapped[bool | None] = mapped_column(nullable=True, default=False)
+    plate: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    plate_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    plate_colour: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    plate_status: Mapped[str | None] = mapped_column(String(12), nullable=True)
 
 
 class LineCrossingRecord(Base):
@@ -158,6 +162,10 @@ class LineCrossingRecord(Base):
     facing: Mapped[str | None] = mapped_column(String(8), nullable=True)
     class_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     needs_review: Mapped[bool | None] = mapped_column(nullable=True, default=False)
+    plate: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    plate_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    plate_colour: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    plate_status: Mapped[str | None] = mapped_column(String(12), nullable=True)
 
 
 class MovementRecord(Base):
@@ -183,10 +191,11 @@ class MovementRecord(Base):
 ZONE_FIELDS = [
     "zone_id", "zone_name", "track_id", "vehicle_type", "direction", "first_frame",
     "last_frame", "first_time", "last_time", "frames_in_zone", "mean_confidence", "facing",
-    "class_confidence", "needs_review",
+    "class_confidence", "needs_review", "plate", "plate_confidence", "plate_colour",
+    "plate_status",
 ]
 LINE_FIELDS = ["line_id", "line_name", "track_id", "vehicle_type", "direction", "frame", "time", "facing",
-               "class_confidence", "needs_review"]
+               "class_confidence", "needs_review", "plate", "plate_confidence", "plate_colour", "plate_status"]
 
 
 def zone_dict(r: ZoneCountRecord) -> dict[str, Any]:

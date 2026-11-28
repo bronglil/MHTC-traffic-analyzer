@@ -357,6 +357,7 @@ function Dashboard({ analysis, summary }: { analysis: Analysis; summary: Summary
       {tab === "vehicles" && (
         <VehicleTable analysisId={analysis.id}
           zoneId={areaFilter.startsWith("area:") ? summary.areas.find((a) => `area:${a.name}` === areaFilter)?.id : undefined}
+          lineName={areaFilter.startsWith("line:") ? areaFilter.slice(5) : undefined}
           types={typeFilter} />
       )}
 
@@ -456,64 +457,100 @@ function fillTimeRows(summary: Summary, key: string): TimeRow[] {
 }
 
 interface VehicleRow {
-  zone_name: string;
+  where: string; // area or line name
+  kind: "area" | "line";
   track_id: number;
   vehicle_type: string;
   direction: string;
-  first_time: number;
-  last_time: number;
-  mean_confidence: number;
+  time: number;
   facing?: string | null;
   class_confidence?: number | null;
   needs_review?: boolean | null;
+  plate?: string | null;
+  plate_confidence?: number | null;
+  plate_colour?: string | null;
+  plate_status?: string | null;
+  photo_url?: string | null;
+  hq_photo_url?: string | null;
 }
 
-function VehicleTable({ analysisId, zoneId, types }: { analysisId: string; zoneId?: string; types: Set<string> }) {
+/** Every counted vehicle with its photo, UK class, where and which way it went, and its plate. */
+function VehicleTable({ analysisId, zoneId, lineName, types }: {
+  analysisId: string; zoneId?: string; lineName?: string; types: Set<string>;
+}) {
   const [rows, setRows] = useState<VehicleRow[] | null>(null);
   const [page, setPage] = useState(0);
+  const [onlyManual, setOnlyManual] = useState(false);
+  const [reload, setReload] = useState(0);
   const size = 50;
   const typeKey = [...types].sort().join(",");
-  useEffect(() => setPage(0), [zoneId, typeKey]);
+  useEffect(() => setPage(0), [zoneId, lineName, typeKey, onlyManual]);
   useEffect(() => {
-    // All records of the area once (up to 10k), filtered by type here; pages are client-side.
+    // All records once (up to 10k), filtered here; pages are client-side.
     const q = new URLSearchParams({ limit: "10000" });
     if (zoneId) q.set("zone_id", zoneId);
     fetch(`/api/analyses/${analysisId}/vehicles?${q}`)
       .then((r) => r.json())
-      .then((d) => setRows(d.items));
-  }, [analysisId, zoneId]);
+      .then((d) => {
+        const areas: VehicleRow[] = lineName ? [] : d.items.map((r: any) => ({ ...r, where: r.zone_name, kind: "area", time: r.first_time }));
+        const lines: VehicleRow[] = zoneId ? [] : d.line_crossings
+          .filter((r: any) => !lineName || r.line_name === lineName)
+          .map((r: any) => ({ ...r, where: r.line_name, kind: "line" }));
+        setRows([...areas, ...lines].sort((x, y) => x.time - y.time));
+      });
+  }, [analysisId, zoneId, lineName, reload]);
   if (!rows) return <p className="text-sm text-ink-3">Loading…</p>;
-  const all = types.size ? rows.filter((r) => types.has(r.vehicle_type)) : rows;
+  const anpr = rows.some((r) => r.plate_status);
+  const manual = rows.filter((r) => r.plate_status === "manual").length;
+  let all = types.size ? rows.filter((r) => types.has(r.vehicle_type)) : rows;
+  if (onlyManual) all = all.filter((r) => r.plate_status === "manual");
   const total = all.length;
   const visible = all.slice(page * size, (page + 1) * size);
+  const heads = ["Photo", "Type", "Area / line", "Direction", "Front / rear", "Time", ...(anpr ? ["Number plate"] : []), "Class check"];
   return (
     <section className="card overflow-x-auto p-4">
-      <h2 className="mb-3 font-bold">Counted vehicles <span className="font-normal text-ink-3">· {total} area events</span></h2>
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <h2 className="mr-auto font-bold">Counted vehicles <span className="font-normal text-ink-3">· {total}</span></h2>
+        {anpr && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={onlyManual} onChange={(e) => setOnlyManual(e.target.checked)} />
+            Only plates to read manually <span className="tabular-nums">({manual})</span>
+          </label>
+        )}
+      </div>
       {total === 0 ? <p className="text-sm text-ink-3">No vehicles match the filters.</p> : (
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line text-left text-xs text-ink-3">
-              {["Area", "Track", "Type", "Direction", "Front / rear", "First seen", "Last seen", "Confidence", "Class check"].map((h) => (
-                <th key={h} className="py-1.5 pr-3 font-medium">{h}</th>
-              ))}
+              {heads.map((h) => <th key={h} className="py-1.5 pr-3 font-medium">{h}</th>)}
             </tr>
           </thead>
           <tbody>
             {visible.map((r) => (
-              <tr key={`${r.zone_name}-${r.track_id}`} className="border-b border-line last:border-0">
-                <td className="py-1 pr-3">{r.zone_name}</td>
-                <td className="py-1 pr-3 tabular-nums">#{r.track_id}</td>
-                <td className="py-1 pr-3">
+              <tr key={`${r.kind}-${r.where}-${r.track_id}`} className="border-b border-line align-middle last:border-0">
+                <td className="py-1.5 pr-3">
+                  {r.photo_url ? (
+                    <a href={r.hq_photo_url ?? r.photo_url} target="_blank" rel="noreferrer" title={`Vehicle #${r.track_id}`}>
+                      <img src={r.photo_url} alt={`${VEHICLE_LABELS[r.vehicle_type] ?? r.vehicle_type} #${r.track_id}`}
+                        loading="lazy" className="h-12 w-20 rounded border-2 border-edge object-cover" />
+                    </a>
+                  ) : <span className="text-ink-3">#{r.track_id}</span>}
+                </td>
+                <td className="py-1 pr-3 font-bold">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-2 w-2 rounded-sm" style={{ background: vehicleColor(r.vehicle_type) }} />
+                    <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: vehicleColor(r.vehicle_type) }} />
                     {VEHICLE_LABELS[r.vehicle_type] ?? r.vehicle_type}
                   </span>
                 </td>
-                <td className="py-1 pr-3">{directionLabel(r.direction)}</td>
+                <td className="py-1 pr-3">{r.where}{r.kind === "line" ? " (line)" : ""}</td>
+                <td className="py-1 pr-3">{r.kind === "line" ? r.direction : directionLabel(r.direction)}</td>
                 <td className="py-1 pr-3 text-ink-2">{r.facing === "front" ? "Front (towards)" : r.facing === "rear" ? "Rear (away)" : "–"}</td>
-                <td className="py-1 pr-3 tabular-nums">{formatDuration(r.first_time)}</td>
-                <td className="py-1 pr-3 tabular-nums">{formatDuration(r.last_time)}</td>
-                <td className="py-1 pr-3 tabular-nums">{r.mean_confidence.toFixed(2)}</td>
+                <td className="py-1 pr-3 tabular-nums">{formatDuration(r.time)}</td>
+                {anpr && (
+                  <td className="py-1 pr-3">
+                    <PlateCell analysisId={analysisId} row={r} onSaved={() => setReload((n) => n + 1)} />
+                  </td>
+                )}
                 <td className="py-1 pr-3">
                   {r.needs_review ? (
                     <span className="rounded border-2 border-edge bg-pop px-1.5 text-xs font-bold text-[#141414]"
@@ -537,5 +574,46 @@ function VehicleTable({ analysisId, zoneId, types }: { analysisId: string; zoneI
         </div>
       )}
     </section>
+  );
+}
+
+/** The plate as read, in UK style; or, when the machine couldn't read it, a link to the
+ *  full-resolution picture and a box to type it in. */
+function PlateCell({ analysisId, row, onSaved }: { analysisId: string; row: VehicleRow; onSaved: () => void }) {
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const plate = row.plate && !row.plate.startsWith("#") ? row.plate : null;
+  const yellow = row.plate_colour === "yellow";
+  if (row.plate_status === "manual") {
+    return (
+      <form className="flex items-center gap-1" onSubmit={async (e) => {
+        e.preventDefault();
+        if (!value.trim()) return;
+        const res = await fetch(`/api/analyses/${analysisId}/vehicles/${row.track_id}/plate`, {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plate: value }),
+        });
+        if (res.ok) onSaved();
+        else setError((await res.json()).detail ?? "Could not save");
+      }}>
+        {row.hq_photo_url && (
+          <a className="btn px-1.5 py-0.5 text-xs" href={row.hq_photo_url} target="_blank" rel="noreferrer"
+            title="Full-resolution picture to read the plate">HQ photo</a>
+        )}
+        <input className="input w-28 py-0.5 font-mono text-xs uppercase" placeholder={plate ?? "Type plate"}
+          aria-label={`Number plate of vehicle ${row.track_id}`} value={value} onChange={(e) => setValue(e.target.value)} />
+        <button className="btn btn-primary px-1.5 py-0.5 text-xs" type="submit">Save</button>
+        {error && <span className="text-xs text-red-600">{error}</span>}
+      </form>
+    );
+  }
+  if (!row.plate) return <span className="text-ink-3">–</span>;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className={`rounded border-2 border-[#141414] px-1.5 font-mono text-xs font-bold text-[#141414] ${yellow ? "bg-[#ffd400]" : "bg-white"}`}
+        title={row.plate_colour ? `${row.plate_colour} plate (${yellow ? "rear" : "front"})` : undefined}>
+        {plate ? plate.replace(/^([A-Z]{2}\d{2})([A-Z]{3})$/, "$1 $2") : row.plate}
+      </span>
+      {row.plate_status === "corrected" && <span className="text-[11px] text-ink-3">entered manually</span>}
+    </span>
   );
 }

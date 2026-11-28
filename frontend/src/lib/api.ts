@@ -99,6 +99,8 @@ export interface AnalysisSettings {
   anchor: "bottom_center" | "center";
   time_bin_seconds: number;
   generate_annotated_video: boolean;
+  vehicle_photos?: boolean;
+  anpr?: "off" | "on" | "hashed"; // read number plates of counted vehicles (ANPR videos)
   annotated_video_layout: "overlay" | "pipeline";
   count_stationary?: boolean;
   count_rule?: "crossing" | "entering" | "present";

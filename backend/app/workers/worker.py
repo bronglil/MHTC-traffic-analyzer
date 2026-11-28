@@ -140,6 +140,17 @@ def claim_next(db: Session) -> Analysis | None:
     return job
 
 
+def anpr_salt() -> str:
+    """Per-installation secret for hashed plates: the same plate gives the same code on this
+    server (so journeys can be matched), but codes can't be looked up elsewhere."""
+    f = get_settings().data_dir / "anpr_salt.txt"
+    if not f.exists():
+        import secrets
+
+        f.write_text(secrets.token_hex(16))
+    return f.read_text().strip()
+
+
 def find_ffmpeg() -> str | None:
     """System ffmpeg, else the static binary shipped by the imageio-ffmpeg wheel."""
     found = shutil.which("ffmpeg")
@@ -204,6 +215,9 @@ def process(analysis_id: str) -> None:
         end_seconds=cfg.get("end_seconds"),
         annotated_video_path=str(annotated_path) if annotated_path else None,
         annotated_video_layout=cfg.get("annotated_video_layout", "overlay"),
+        vehicle_photos_dir=str(settings.output_dir / analysis_id / "vehicles") if cfg.get("vehicle_photos", True) else None,
+        anpr=cfg.get("anpr", "off"),
+        anpr_salt=anpr_salt(),
     )
     tracker_kind = cfg.get("tracker", settings.default_tracker)
     timelapse = cfg.get("footage") == "timelapse"

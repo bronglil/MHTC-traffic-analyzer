@@ -14,6 +14,8 @@ export const DEFAULT_SETTINGS: AnalysisSettings = {
   anchor: "bottom_center",
   time_bin_seconds: 60,
   generate_annotated_video: false,
+  vehicle_photos: true,
+  anpr: "off",
   annotated_video_layout: "overlay",
   count_stationary: false,
   count_rule: "crossing",
@@ -247,6 +249,35 @@ export default function SettingsForm({ settings, setSettings, meta, video }: {
           Count parked / stationary vehicles
           <span className="block text-xs text-ink-3">Off: only vehicles that move through a road are counted</span>
         </span>
+      </label>
+      <fieldset className="rounded-md border-2 border-edge p-2.5">
+        <label className="flex items-start gap-2 text-sm font-bold">
+          <input type="checkbox" className="mt-1" checked={(settings.anpr ?? "off") !== "off"}
+            onChange={(e) => set("anpr", e.target.checked ? "on" : "off")} />
+          <span>
+            ANPR: read number plates
+            <span className="block text-xs font-normal text-ink-3">
+              For ANPR camera videos. Plates it can’t read confidently are marked <b>Read manually</b> with a
+              full-resolution picture, and you type them in on the results page.
+            </span>
+          </span>
+        </label>
+        {(settings.anpr ?? "off") !== "off" && (
+          <label className="ml-6 mt-2 flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={settings.anpr === "hashed"}
+              onChange={(e) => set("anpr", e.target.checked ? "hashed" : "on")} />
+            <span>
+              Store an anonymised code instead of the registration
+              <span className="block text-xs text-ink-3">Plates are personal data (UK GDPR). The code still matches the
+                same vehicle across videos (journey times), but can’t be turned back into a registration.</span>
+            </span>
+          </label>
+        )}
+      </fieldset>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={settings.vehicle_photos ?? true}
+          onChange={(e) => set("vehicle_photos", e.target.checked)} />
+        Save a photo of each counted vehicle (shown in the report)
       </label>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={settings.generate_annotated_video}

@@ -119,6 +119,10 @@ class ZoneCount:
     facing: str | None = None  # "front" (coming towards the camera) / "rear" (going away)
     class_confidence: float | None = None  # calibrated vehicle-class confidence (custom classifier)
     needs_review: bool = False  # below the classifier's review threshold: a person should check the class
+    plate: str | None = None  # number plate (ANPR), or "#<hash>" when anonymised
+    plate_confidence: float | None = None
+    plate_colour: str | None = None  # UK: yellow = rear plate, white = front
+    plate_status: str | None = None  # ANPR: "read", "manual" (needs a person; see the HQ photo) or "corrected"
 
 
 @dataclass
@@ -133,6 +137,10 @@ class LineCrossing:
     facing: str | None = None
     class_confidence: float | None = None
     needs_review: bool = False
+    plate: str | None = None  # number plate (ANPR), or "#<hash>" when anonymised
+    plate_confidence: float | None = None
+    plate_colour: str | None = None  # UK: yellow = rear plate, white = front
+    plate_status: str | None = None  # ANPR: "read", "manual" (needs a person; see the HQ photo) or "corrected"
 
 
 @dataclass
