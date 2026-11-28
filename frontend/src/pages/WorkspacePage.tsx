@@ -374,12 +374,12 @@ function RegionRow({
       {region.kind === "line" && selected && (
         <div className="mt-2 grid grid-cols-2 gap-2">
           <label className="space-y-0.5">
-            <span className="label">Arrow direction</span>
+            <span className="label">{region.direction_mode === "auto" ? "Towards the camera" : "Arrow direction"}</span>
             <input className="input py-1" value={fwd} onChange={(e) => setFwd(e.target.value)}
               onBlur={() => commit("label_forward", fwd, region.label_forward)} />
           </label>
           <label className="space-y-0.5">
-            <span className="label">Opposite</span>
+            <span className="label">{region.direction_mode === "auto" ? "Away from the camera" : "Opposite"}</span>
             <input className="input py-1" value={bwd} onChange={(e) => setBwd(e.target.value)}
               onBlur={() => commit("label_backward", bwd, region.label_backward)} />
           </label>

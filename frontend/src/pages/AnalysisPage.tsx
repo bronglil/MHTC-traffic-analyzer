@@ -457,6 +457,7 @@ interface VehicleRow {
   first_time: number;
   last_time: number;
   mean_confidence: number;
+  facing?: string | null;
 }
 
 function VehicleTable({ analysisId, zoneId, types }: { analysisId: string; zoneId?: string; types: Set<string> }) {
@@ -484,7 +485,7 @@ function VehicleTable({ analysisId, zoneId, types }: { analysisId: string; zoneI
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line text-left text-xs text-ink-3">
-              {["Area", "Track", "Type", "Direction", "First seen", "Last seen", "Confidence"].map((h) => (
+              {["Area", "Track", "Type", "Direction", "Front / rear", "First seen", "Last seen", "Confidence"].map((h) => (
                 <th key={h} className="py-1.5 pr-3 font-medium">{h}</th>
               ))}
             </tr>
@@ -501,6 +502,7 @@ function VehicleTable({ analysisId, zoneId, types }: { analysisId: string; zoneI
                   </span>
                 </td>
                 <td className="py-1 pr-3">{directionLabel(r.direction)}</td>
+                <td className="py-1 pr-3 text-ink-2">{r.facing === "front" ? "Front (towards)" : r.facing === "rear" ? "Rear (away)" : "–"}</td>
                 <td className="py-1 pr-3 tabular-nums">{formatDuration(r.first_time)}</td>
                 <td className="py-1 pr-3 tabular-nums">{formatDuration(r.last_time)}</td>
                 <td className="py-1 pr-3 tabular-nums">{r.mean_confidence.toFixed(2)}</td>

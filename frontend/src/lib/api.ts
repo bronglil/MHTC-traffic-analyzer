@@ -11,6 +11,7 @@ export interface Region {
   label_forward: string;
   label_backward: string;
   role?: "count" | "in" | "out" | "both" | null;
+  direction_mode?: "auto" | "sides" | null; // lines: In/Out from front/rear, or by side crossed
   created_at: string;
 }
 
@@ -56,6 +57,7 @@ export interface BatchItem {
   areas: string[];
   lines: string[];
   whole_frame: boolean;
+  regions_from?: string | null; // same site: lines/areas taken from this video
   counts: Record<string, number>;
   by_type: Record<string, number>;
   processing_seconds: number | null;
@@ -263,8 +265,10 @@ export const api = {
   annotatedVideoUrl: (id: string, download = false) =>
     `/api/analyses/${id}/annotated-video${download ? "?download=true" : ""}`,
 
-  createBatch: (videoIds: string[], settings: AnalysisSettings, name?: string) =>
-    request<Batch>("/api/batches", json("POST", { video_ids: videoIds, settings, name: name || null })),
+  createBatch: (videoIds: string[], settings: AnalysisSettings, name?: string, siteRegionsFrom?: string) =>
+    request<Batch>("/api/batches", json("POST", {
+      video_ids: videoIds, settings, name: name || null, site_regions_from: siteRegionsFrom || null,
+    })),
   listBatches: () => request<Batch[]>("/api/batches"),
   getBatch: (id: string) => request<Batch>(`/api/batches/${id}`),
   cancelBatch: (id: string) => request<Batch>(`/api/batches/${id}/cancel`, { method: "POST" }),

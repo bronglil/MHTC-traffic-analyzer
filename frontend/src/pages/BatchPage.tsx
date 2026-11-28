@@ -155,6 +155,7 @@ function Row({ item: i, types }: { item: BatchItem; types: string[] }) {
         ) : (
           <span className="text-ink-3">{[...i.areas, ...i.lines.map((l) => `${l} (line)`)].join(", ")}</span>
         )}
+        {i.regions_from && <span className="block text-[11px] text-ink-3">lines from {i.regions_from} (same site)</span>}
       </td>
       {types.map((t) => (
         <td key={t} className="px-1.5 py-1.5 text-right tabular-nums">{i.status === "completed" ? i.by_type[t] ?? 0 : ""}</td>
