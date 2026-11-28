@@ -1,3 +1,5 @@
+import pytest
+
 from app.analysis.analyzer import WHOLE_FRAME_ZONE_ID, LineSpec, TrafficAnalyzer, ZoneSpec
 from app.analysis.geometry import compass_direction, point_in_polygon, segments_intersect
 from app.pipeline.types import TrackedObject
@@ -359,3 +361,98 @@ def test_unknown_count_rule_rejected():
 
     with pytest.raises(ValueError):
         TrafficAnalyzer((100, 100), [WHOLE], count_rule="sometimes")
+
+
+# --- front / rear and automatic In/Out on one line ------------------------------------
+def _perspective_scene(n_vehicles=60, stride=1, seed=7, noise=0.03):
+    """A roadside camera looking along a two-way road (UK: traffic towards the camera on
+    the left). A vehicle at depth z has its base at y = 70 + 4400/z and is 2200/z px tall,
+    so vehicles coming closer move down and grow, vehicles driving away move up and shrink;
+    boxes are cut off at the bottom of the picture. Returns frames of TrackedObjects and the
+    truth {track_id: "front" | "rear"}."""
+    import random
+
+    rng = random.Random(seed)
+    w, h = 1280, 720
+    frames: dict[int, list[TrackedObject]] = {}
+    truth = {}
+    for tid in range(1, n_vehicles + 1):
+        towards = tid % 2 == 1
+        truth[tid] = "front" if towards else "rear"
+        speed = rng.uniform(0.15, 0.7)  # depth units per frame: slow queue to fast traffic
+        start = rng.randint(0, 600)
+        z = 60.0 if towards else 7.0
+        f = start
+        while 7.0 <= z <= 60.0:
+            j = 1 + rng.uniform(-noise, noise)  # detector box jitter
+            y2 = 70 + 4400 / z
+            bh = 2200 / z * j
+            x = 640 + (-1 if towards else 1) * 1800 / z
+            box = TrackedObject(tid, x - 0.8 * bh, y2 - bh, x + 0.8 * bh, min(h - 0.5, y2), 0.9, "car")
+            if y2 - bh < h:
+                frames.setdefault(f, []).append(box)
+            z += -speed if towards else speed
+            f += 1
+    return frames, truth, (w, h)
+
+
+def _run_scene(frames, size, stride, line):
+    a = TrafficAnalyzer(size, [], [line], track_timeout_frames=15 * stride, relink_gap_frames=0)
+    for f in range(0, max(frames) + 1, stride):
+        a.update(f, f / 25, frames.get(f, []))
+    a.finish()
+    return a
+
+
+@pytest.mark.parametrize("stride", [1, 3])
+def test_front_and_rear_identified_for_many_vehicles(stride):
+    frames, truth, size = _perspective_scene()
+    gate = LineSpec("gate", "Gate", (0, 380), (1280, 380), "In", "Out", direction_mode="auto")
+    a = _run_scene(frames, size, stride, gate)
+    crossings = {c.track_id: c for c in a.line_crossings}
+    assert len(crossings) == len(truth)  # every vehicle crosses the line once
+    right = sum(c.facing == truth[t] for t, c in crossings.items())
+    assert right / len(truth) >= 0.97, f"facing right for {right}/{len(truth)}"
+    # The line-wide majority labels every crossing, including vehicles whose own cue failed.
+    assert all(c.direction == ("In" if truth[t] == "front" else "Out") for t, c in crossings.items())
+
+
+def test_line_drawn_either_way_gives_the_same_in_and_out():
+    frames, truth, size = _perspective_scene(n_vehicles=20)
+    for a_pt, b_pt in [((0, 380), (1280, 380)), ((1280, 380), (0, 380))]:
+        gate = LineSpec("gate", "Gate", a_pt, b_pt, "In", "Out", direction_mode="auto")
+        a = _run_scene(frames, size, 1, gate)
+        assert {c.track_id: c.direction for c in a.line_crossings} == {
+            t: "In" if f == "front" else "Out" for t, f in truth.items()}
+
+
+def test_sides_mode_keeps_the_drawn_direction_labels():
+    frames, truth, size = _perspective_scene(n_vehicles=10)
+    gate = LineSpec("gate", "Gate", (0, 380), (1280, 380), "Southbound", "Northbound")  # default "sides"
+    a = _run_scene(frames, size, 1, gate)
+    # left->right line: moving down the picture crosses to its right-hand side
+    assert {c.track_id: c.direction for c in a.line_crossings} == {
+        t: "Southbound" if f == "front" else "Northbound" for t, f in truth.items()}
+
+
+@pytest.mark.parametrize("window,noise", [(80, 0.15), (40, 0.05)])
+def test_front_and_rear_from_short_glimpses_near_the_line(window, noise):
+    """Vehicles only detected close to the line (occlusion, distance, night) still get the
+    right front/rear and In/Out."""
+    frames, truth, size = _perspective_scene(n_vehicles=100, noise=noise, seed=5)
+    frames = {f: [o for o in objs if abs(o.y2 - 380) <= window] for f, objs in frames.items()}
+    gate = LineSpec("gate", "Gate", (0, 380), (1280, 380), "In", "Out", direction_mode="auto")
+    a = _run_scene(frames, size, 1, gate)
+    assert len(a.line_crossings) == 100
+    assert all(c.facing == truth[c.track_id] for c in a.line_crossings)
+    assert all(c.direction == ("In" if truth[c.track_id] == "front" else "Out") for c in a.line_crossings)
+
+
+def test_side_view_traffic_is_left_unclear_rather_than_guessed():
+    """Seen from the side, vehicles neither grow nor move down the picture: no front/rear."""
+    gate = LineSpec("gate", "Gate", (640, 0), (640, 720), "In", "Out", direction_mode="auto")
+    a = TrafficAnalyzer((1280, 720), [], [gate], track_timeout_frames=5)
+    for f in range(60):
+        a.update(f, f / 25, [TrackedObject(1, 100 + f * 15, 400, 260 + f * 15, 470, 0.9, "car")])
+    a.finish()
+    assert [(c.facing, c.direction) for c in a.line_crossings] == [(None, "In / Out (unclear)")]

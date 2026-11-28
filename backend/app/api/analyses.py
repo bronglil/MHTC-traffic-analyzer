@@ -63,7 +63,8 @@ def new_analysis(video: Video, body: AnalysisSettings, regions: list[Region], **
         {"id": r.id, "name": r.name, "kind": r.kind, "points": r.points,
          # regions created before colours were stored get a stable palette slot
          "color": r.color or REGION_COLORS[i % len(REGION_COLORS)], "role": r.role or "count",
-         "label_forward": r.label_forward, "label_backward": r.label_backward}
+         "label_forward": r.label_forward, "label_backward": r.label_backward,
+         "direction_mode": r.direction_mode}
         for i, r in enumerate(regions)
     ]
     return Analysis(video_id=video.id, config=config, live_counts={}, message="Queued", **extra)

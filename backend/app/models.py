@@ -57,6 +57,9 @@ class Region(Base):
     label_backward: Mapped[str] = mapped_column(String(64), default="B→A")
     # Polygons only: count | in | out | both — roads used for movement counting
     role: Mapped[str | None] = mapped_column(String(8), nullable=True, default="count")
+    # Lines only: "auto" = In/Out worked out from whether vehicles show their front or rear;
+    # "sides" (or NULL, lines drawn before) = labels follow the side of the line crossed to.
+    direction_mode: Mapped[str | None] = mapped_column(String(8), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     video: Mapped[Video] = relationship(back_populates="regions")
@@ -134,6 +137,7 @@ class ZoneCountRecord(Base):
     last_time: Mapped[float] = mapped_column(Float)
     frames_in_zone: Mapped[int] = mapped_column(Integer)
     mean_confidence: Mapped[float] = mapped_column(Float)
+    facing: Mapped[str | None] = mapped_column(String(8), nullable=True)  # front / rear
 
 
 class LineCrossingRecord(Base):
@@ -149,6 +153,7 @@ class LineCrossingRecord(Base):
     direction: Mapped[str] = mapped_column(String(64))
     frame: Mapped[int] = mapped_column(Integer)
     time: Mapped[float] = mapped_column(Float)
+    facing: Mapped[str | None] = mapped_column(String(8), nullable=True)
 
 
 class MovementRecord(Base):
@@ -173,9 +178,9 @@ class MovementRecord(Base):
 
 ZONE_FIELDS = [
     "zone_id", "zone_name", "track_id", "vehicle_type", "direction", "first_frame",
-    "last_frame", "first_time", "last_time", "frames_in_zone", "mean_confidence",
+    "last_frame", "first_time", "last_time", "frames_in_zone", "mean_confidence", "facing",
 ]
-LINE_FIELDS = ["line_id", "line_name", "track_id", "vehicle_type", "direction", "frame", "time"]
+LINE_FIELDS = ["line_id", "line_name", "track_id", "vehicle_type", "direction", "frame", "time", "facing"]
 
 
 def zone_dict(r: ZoneCountRecord) -> dict[str, Any]:

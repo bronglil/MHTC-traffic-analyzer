@@ -256,7 +256,7 @@ def copy_regions(video_id: str, body: CopyRegionsRequest, db: Session = Depends(
             name = f"{r.name} ({n})"
             n += 1
         taken.add(name.strip().lower())
-        db.add(Region(video_id=video.id, name=name, kind=r.kind, points=r.points, color=r.color, role=r.role,
+        db.add(Region(video_id=video.id, name=name, kind=r.kind, points=r.points, color=r.color, role=r.role, direction_mode=r.direction_mode,
                       label_forward=r.label_forward, label_backward=r.label_backward,
                       created_at=base + timedelta(milliseconds=i)))  # keep the source's order
     db.commit()
@@ -293,6 +293,7 @@ def update_region(video_id: str, region_id: str, body: RegionUpdate, db: Session
             label_forward=changes.get("label_forward", region.label_forward),
             label_backward=changes.get("label_backward", region.label_backward),
             role=changes.get("role", region.role),
+            direction_mode=changes.get("direction_mode", region.direction_mode),
         )
     except ValidationError as exc:
         raise HTTPException(422, jsonable_encoder(exc.errors())) from exc

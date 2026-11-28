@@ -35,7 +35,8 @@ class RegionDef:
     label_forward: str = "A→B"
     label_backward: str = "B→A"
     color: str | None = None
-    role: str = "count"  # polygons: count | in | out | both (movement counting)
+    role: str = "count"
+    direction_mode: str | None = None  # lines: "auto" (In/Out from front/rear) or "sides"  # polygons: count | in | out | both (movement counting)
 
 
 @dataclass
@@ -96,7 +97,7 @@ def build_specs(
     for r in regions:
         if r.kind == "line" and len(r.points) >= 2:
             lines.append(LineSpec(r.id, r.name, px(r.points[0]), px(r.points[1]), r.label_forward, r.label_backward,
-                                  r.color))
+                                  r.color, r.direction_mode or "sides"))
     return zones, lines
 
 

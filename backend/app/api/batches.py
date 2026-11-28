@@ -64,6 +64,7 @@ def _item(a: Analysis) -> dict[str, Any]:
         "areas": areas or ["Whole Frame"],
         "lines": [r["name"] for r in regions if r["kind"] == "line"],
         "whole_frame": not areas or bool(a.config.get("include_whole_frame")),
+        "regions_from": (a.config.get("regions_from") or {}).get("video_name"),
         "counts": {row["name"]: row["total"] for row in rows},
         "by_type": dict(by_type),
         "processing_seconds": summary.get("processing_seconds"),
@@ -109,10 +110,19 @@ def create_batch(body: BatchCreate, db: Session = Depends(get_db)) -> dict:
     db.add(batch)
     db.flush()
     base = datetime.now(UTC)
+    site = get_video_or_404(body.site_regions_from, db) if body.site_regions_from else None
+    if site is not None and not site.regions:
+        raise HTTPException(422, f"{site.original_name} has no lines or areas drawn to use for the site")
     for i, video in enumerate(videos):
-        # Every drawn area and line of each video; the whole frame when it has none.
-        db.add(new_analysis(video, settings, list(video.regions), batch_id=batch.id, batch_position=i + 1,
-                            created_at=base + timedelta(milliseconds=i)))  # queue order = submitted order
+        # Each video's own areas and lines; for a video with none, the site's (drawn once on one
+        # video of the same camera view); with neither, the whole frame.
+        own = list(video.regions)
+        regions = own or (list(site.regions) if site is not None else [])
+        a = new_analysis(video, settings, regions, batch_id=batch.id, batch_position=i + 1,
+                         created_at=base + timedelta(milliseconds=i))  # queue order = submitted order
+        if not own and site is not None and site.id != video.id:
+            a.config = {**a.config, "regions_from": {"video_id": site.id, "video_name": site.original_name}}
+        db.add(a)
     db.commit()
     db.refresh(batch)
     return _summary(batch, with_items=True)

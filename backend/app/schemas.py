@@ -31,6 +31,10 @@ class RegionBase(BaseModel):
     label_backward: str = Field("B→A", max_length=64)
     role: Literal["count", "in", "out", "both"] | None = Field(
         None, description="Areas: road role for movement counting (in / out / both); count = totals only")
+    direction_mode: Literal["auto", "sides"] | None = Field(
+        None, description="Lines: 'auto' labels each crossing label_forward (e.g. In) when the vehicle came towards "
+                          "the camera (front visible) and label_backward (Out) when it drove away; 'sides' (default "
+                          "for older lines) labels by the side of the line crossed to")
 
     @field_validator("points")
     @classmethod
@@ -58,6 +62,7 @@ class RegionCreate(RegionBase):
 class RegionUpdate(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=200)
     role: Literal["count", "in", "out", "both"] | None = None
+    direction_mode: Literal["auto", "sides"] | None = None
     points: list[list[float]] | None = None
     color: str | None = Field(None, pattern=HEX_COLOR)
     label_forward: str | None = None
@@ -202,6 +207,10 @@ class BatchCreate(BaseModel):
     name: str | None = Field(None, max_length=200)
     video_ids: list[str] = Field(min_length=1, max_length=2000, description="Processed in this order")
     settings: AnalysisSettings = Field(default_factory=AnalysisSettings)
+    site_regions_from: str | None = Field(
+        None, description="Same site: videos in the batch with no lines/areas of their own use those drawn on this "
+                          "video (positions are relative to the picture, so they fit every video of the same camera "
+                          "view at any resolution)")
 
     @field_validator("video_ids")
     @classmethod
