@@ -291,6 +291,10 @@ function Dashboard({ analysis, summary }: { analysis: Analysis; summary: Summary
                 </div>
               </div>
             ))}
+            {(summary.needs_review ?? 0) > 0 && (
+              <Tile label="Class needs review" value={summary.needs_review!}
+                sub="Below the classifier's confidence threshold: check them in Counted vehicles" />
+            )}
             <Tile label="Video processed" value={formatDuration(summary.video_duration_seconds)}
               sub={`${summary.frames_processed} frames in ${formatDuration(summary.processing_seconds)}` +
                 (summary.processing_seconds > 0 ? ` · ${(summary.video_duration_seconds / summary.processing_seconds).toFixed(1)}× real time` : "")} />
@@ -460,6 +464,8 @@ interface VehicleRow {
   last_time: number;
   mean_confidence: number;
   facing?: string | null;
+  class_confidence?: number | null;
+  needs_review?: boolean | null;
 }
 
 function VehicleTable({ analysisId, zoneId, types }: { analysisId: string; zoneId?: string; types: Set<string> }) {
@@ -487,7 +493,7 @@ function VehicleTable({ analysisId, zoneId, types }: { analysisId: string; zoneI
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line text-left text-xs text-ink-3">
-              {["Area", "Track", "Type", "Direction", "Front / rear", "First seen", "Last seen", "Confidence"].map((h) => (
+              {["Area", "Track", "Type", "Direction", "Front / rear", "First seen", "Last seen", "Confidence", "Class check"].map((h) => (
                 <th key={h} className="py-1.5 pr-3 font-medium">{h}</th>
               ))}
             </tr>
@@ -508,6 +514,16 @@ function VehicleTable({ analysisId, zoneId, types }: { analysisId: string; zoneI
                 <td className="py-1 pr-3 tabular-nums">{formatDuration(r.first_time)}</td>
                 <td className="py-1 pr-3 tabular-nums">{formatDuration(r.last_time)}</td>
                 <td className="py-1 pr-3 tabular-nums">{r.mean_confidence.toFixed(2)}</td>
+                <td className="py-1 pr-3">
+                  {r.needs_review ? (
+                    <span className="rounded border-2 border-edge bg-pop px-1.5 text-xs font-bold text-[#141414]"
+                      title={`Class confidence ${r.class_confidence?.toFixed(2)} is below the model's review threshold`}>
+                      Needs review
+                    </span>
+                  ) : r.class_confidence != null ? (
+                    <span className="text-xs text-ink-2 tabular-nums">{r.class_confidence.toFixed(2)}</span>
+                  ) : <span className="text-ink-3">–</span>}
+                </td>
               </tr>
             ))}
           </tbody>

@@ -1,153 +1,163 @@
-# Identifying vehicle types (including LGV1 / LGV2)
+# Identifying vehicle types (UK classes)
 
 Traffic Vision separates **finding** a vehicle from **deciding what it is**:
 
 ```
-Frame → Detection → Tracking → Classification → ROI analysis → Counting
-          (where?)   (same one?)  (what type?)
+Frame → Detection → Tracking → Classification → ROI / line analysis → Counting
+          (where?)   (same one?)  (what type?)      (front or rear? In or Out?)
 ```
 
-Classification runs **per track**: evidence from every frame of a vehicle is
-combined (a majority vote weighted by confidence, plus per-track medians of the
-classifier stage). A single bad frame therefore can't flip a van into a car.
-Every record for a vehicle (each area and each counting line) shares one final
-type.
+Classification runs **per vehicle (track)**: evidence from every frame of a vehicle is
+combined, so a single bad frame can't turn a van into a car. Every record for a vehicle
+(each area and each line) shares one final type.
 
-## Vehicle classes
+## UK vehicle classes
 
-| Key | Label | Typical examples |
-|---|---|---|
-| `car` | Car | cars, taxis, SUVs, car-based pick-ups |
-| `lgv1` | LGV1 – small van | car-derived vans: Ford Transit Connect / Courier, VW Caddy, Citroën Berlingo, Vauxhall Combo |
-| `lgv2` | LGV2 – large van (≤ 3.5 t) | Ford Transit, Mercedes Sprinter, VW Crafter, Renault Master, Luton / dropside vans |
-| `truck` | Truck / HGV (> 3.5 t) | rigid and articulated goods vehicles (OGV1 / OGV2) |
-| `bus` | Bus / Coach | buses, coaches, minibuses |
-| `motorcycle` | Motorcycle | motorcycles, scooters |
-| `bicycle` | Bicycle | pedal cycles |
+The classes follow the Department for Transport definitions used in road traffic counts
+(<https://roadtraffic.dft.gov.uk/about>, "Vehicle definitions"), with the usual survey
+splits of light vans (LGV1/LGV2) and heavy goods vehicles (OGV1/OGV2):
 
-If your survey specification defines LGV1/LGV2 differently (for example by
-gross weight or wheelbase), only the training labels change. The software
-doesn't hard-code a definition. Splitting `truck` into OGV1/OGV2 works the same
-way: add the classes to `app/vehicles.py` and the training data.
+| Key | Label | DfT definition (abridged) | Examples |
+|---|---|---|---|
+| `car` | Car | Cars and taxis: passenger vehicles with nine or fewer seats, incl. three-wheeled cars and SUVs. A car towing a caravan or trailer counts as one vehicle | cars, taxis, SUVs |
+| `lgv1` | LGV1 | Light vans ≤ 3.5 t: car-based vans; the DfT also puts **pickups** and ambulances here | VW Caddy, Transit Connect, Berlingo, pickups |
+| `lgv2` | LGV2 | Light vans ≤ 3.5 t of the next size up ("transit vans") | Ford Transit, Sprinter, Crafter, Luton / dropside |
+| `ogv1` | OGV1 | Rigid goods vehicles over 3.5 t with two or three axles | box lorries, tippers, refuse trucks |
+| `ogv2` | OGV2 | Rigid goods vehicles with four or more axles, and all articulated goods vehicles (and rigids drawing trailers) | articulated lorries, 4-axle tippers |
+| `bus` | Bus / Coach | Public service vehicles and works buses over 3.5 t | buses, coaches |
+| `motorcycle` | Motorcycle | Motorcycles, scooters and mopeds, incl. combinations | |
+| `bicycle` | Pedal cycle | All non-motorised pedal cycles, incl. electric bicycles | |
 
-## Why stock models can't do this
+The DfT counts HGVs by the axles **on the road**: raised ("sleeping") axles don't count. The
+OGV1/OGV2 split is the common survey convention built on those axle classes (rigid 2–3 axles vs
+4+ axles or articulated); it is not itself on the DfT page above.
 
-Off-the-shelf YOLO weights are trained on COCO, which has only `car`, `truck`,
-`bus`, `motorcycle` and `bicycle`. It has **no van class at all**: small vans
-come out as `car` and large vans as `car` or `truck`. COCO is also made of
-street-level photos, so it fails on overhead cameras. On
-`backend/tests/data/videos/overhead_road.mp4`, every COCO model from nano to
-x-large labelled the cars "airplane", "tv" or "suitcase". The aerial DOTA
-(OBB) models didn't recognise them either. The test suite keeps this as a
-documented `xfail`.
+If your survey specification differs, only the training labels change. The software doesn't
+hard-code a definition.
 
-## Options, best first
+## How each vehicle is classified
 
-### 1. Custom detector trained on your footage (recommended)
+1. The **detector** finds vehicles. Generic COCO weights only know car / truck / bus /
+   motorcycle / bicycle, and see vans as cars or trucks. "truck" becomes an unsplit HGV and
+   "van" an unsplit LGV, which the next step resolves.
+2. The **classification stage** decides the UK class per vehicle:
+   - **Custom classification model** (recommended). A model trained on your own footage with
+     `train_classifier` (below). It classifies up to 15 crops per vehicle and combines them.
+     Confidences are calibrated, and a vehicle it is unsure of is marked **Needs review**
+     instead of silently getting a possibly wrong class.
+   - **Size rules** (no model). The size of a vehicle compared with a car at the same place in
+     the picture (perspective learned from confidently detected cars) splits LGV1 / LGV2 /
+     OGV1 / OGV2. Approximate: size can't tell a car-derived van from a car, or count axles.
+   - **Detector classes only**, for a detector already trained on the UK classes.
 
-Train YOLO directly on boxes labelled `car / lgv1 / lgv2 / truck / bus /
-motorcycle / bicycle` from your own camera positions. The detector then emits
-the final classes and no refinement is needed (choose **Vehicle
-classification → Detector classes only**). This gives the best results,
-because the model learns your camera heights, angles, lighting and UK vehicle
-fleet.
+## Training your own classifier
 
-1. Pick footage from every typical site and camera angle, including day, night,
-   rain, low sun and congestion.
-2. Label boxes with CVAT, Label Studio or Roboflow, exported in YOLO format.
-   As a rough guide, aim for **at least 300–500 instances per class** to start
-   and 1,500+ for production. Pay particular attention to LGV1 vs car, which
-   look very similar.
-3. Train, starting from COCO weights:
-   ```bash
-   yolo detect train data=mhtc-vehicles.yaml model=yolo11s.pt imgsz=960 epochs=100
-   ```
-4. Copy `runs/detect/train/weights/best.pt` to the server's models directory
-   (`$TV_DATA_DIR/models/`) and enter its file name under **Detector model**.
-   Alternatively, set `TV_MODEL_PATH` to make it the default.
-
-### 2. Stock detector + custom crop classifier
-
-Keep a general detector for *finding* vehicles and add a small classification
-model that looks at each vehicle's crop. Labelling crops (sorting images into
-folders) is much faster than drawing boxes.
+This is what makes the classes reliable on your sites. In 2026, Silva et al. tested
+vehicle-attribute classifiers across camera setups ("A Benchmark for Vehicle Attribute
+Classification in Cross-Domain Surveillance Scenarios", arXiv:2609.01584). They found that a
+change of camera domain costs more accuracy than the choice of network. A model must
+therefore learn **your** camera heights, angles, lighting and UK fleet.
 
 ```bash
-# 1. Export the best crops of every tracked vehicle from your videos
 cd backend
-python -m app.tools.export_crops survey_site1.mp4 survey_site2.mp4 --out dataset
+# 1. Crops of every tracked vehicle, sorted into folders by the current best guess
+python -m app.tools.export_crops site1/*.mp4 site2/*.mp4 --out crops
 
-# 2. Sort dataset/_unsorted/<suggested>/*.jpg into dataset/train/<class>/ and
-#    dataset/val/<class>/ (about 80/20), fixing wrong suggestions as you go.
+# 2. A person moves each crop into labelled/<class>/ (car, lgv1, lgv2, ogv1, ogv2, bus,
+#    motorcycle, bicycle), fixing wrong guesses. Keep the file names: they identify the
+#    video and the vehicle, which the split below needs.
 
-# 3. Train
-yolo classify train data=dataset model=yolo11s-cls.pt imgsz=224 epochs=50
+# 3. Train, calibrate, report and install
+python -m app.tools.train_classifier labelled --out runs/uk-classes --install uk-classes.pt
 ```
 
-Copy `best.pt` into the models directory, then choose **Vehicle
-classification → Custom classification model** and enter its file name, or set
-`TV_CLASSIFIER_MODEL`. The classifier only re-labels car/van/truck tracks. It
-samples up to 15 crops per vehicle and sums the probabilities across them.
+Then choose **Vehicle classification → Custom classification model** and enter `uk-classes.pt`
+(or set `TV_CLASSIFIER_MODEL`). In Docker, run the commands with
+`docker compose run --rm -v "$PWD/videos:/videos" api python -m app.tools...`.
 
-### 3. Size rules, no extra model (default)
+What `train_classifier` does, and why:
 
-`SizeHeuristicRefiner` learns, from confidently detected cars, how big a car
-appears at each image row (perspective). It then compares every car, van and
-truck track with that:
+| Step | Why |
+|---|---|
+| **Grouped split** into train / validation / test. Whole videos are held out when there are at least 5; otherwise whole vehicles. All crops of one vehicle stay on one side. | Splitting crop by crop puts near-identical images of the same vehicle in both training and test, which overstates accuracy. Held-out videos measure performance on new footage. |
+| **Class-balanced repeats** by *effective number of samples* (Cui et al., CVPR 2019, arXiv:1901.05555): weight ∝ (1 − β)/(1 − βⁿ), β = 0.999, capped at 8 repeats. | Cars outnumber coaches and articulated lorries a hundred to one; without balancing, the rare classes are learnt poorly. |
+| **Survey-condition augmentation** of training images: night (dark, low contrast, sensor noise), motion blur, low resolution, heavy JPEG. | That's what roadside survey footage looks like. |
+| **Fine-tune** an ImageNet-pretrained YOLO classifier (`yolo11s-cls.pt`, 224 px). | Strong starting point; fast enough to classify every vehicle. |
+| **Temperature scaling** on the validation set (Guo et al., ICML 2017, arXiv:1706.04599). | Modern networks are over-confident; after scaling, "90 % sure" means right about 90 % of the time (measured as expected calibration error). |
+| **Per-vehicle decision**: normalised geometric mean of the calibrated probabilities of all of a vehicle's crops. | One blurred or occluded frame can't flip the class. |
+| **Review threshold** (selective classification, Geifman & El-Yaniv, NeurIPS 2017, arXiv:1705.08500): the lowest confidence at which the vehicles kept stay within `--target-error` (default 1 %) on validation. | Uncertain vehicles are flagged **Needs review** in the results and exports (`needs_review`, `class_confidence`), so a person checks them instead of an error slipping into the counts. |
+| **Report** on the held-out test set (`runs/.../report.md`): per-class recall/precision, confusion matrix, calibration error, share classified automatically, and error among those. | Shows where the model still struggles before you rely on it. |
 
-| Detector says | Size vs a car at that position | Result |
-|---|---|---|
-| van | ≤ 1.25× | LGV1 |
-| van | > 1.25× | LGV2 |
-| truck | ≤ 1.6× | LGV2 (large vans are often called "truck") |
-| truck | > 1.6× | Truck / HGV |
-| car | 1.4–1.6× | LGV2 |
-| car | otherwise | Car |
+No classifier is error-free, and the hardest boundaries are visual near-neighbours. On the
+MIO-TCD benchmark, even the best published methods are weakest on *single-unit truck* and
+*work van* (about 0.83 recall; <https://tcd.miovision.com/results/classification.html>),
+which is the LGV2 / OGV1 boundary. The review flag exists for exactly these cases. As a
+rough guide, label at least 300–500 vehicles per class from several sites, times of day
+and weather, then add more of whichever classes the report shows are confused.
 
-This is an **approximation**. It catches large vans that COCO mislabels, but it
-can't tell a car-derived LGV1 from a car of the same size. LGV1 counts need
-option 1 or 2. You can tune the thresholds per site (they're the constructor
-arguments of `SizeHeuristicRefiner`).
+### Public data
 
-### Fixed overhead cameras: the motion detector
+**MIO-TCD** (648,959 traffic-camera crops in 11 classes; <https://tcd.miovision.com>) maps
+directly onto the UK classes: *articulated truck* → OGV2, *single unit truck* → OGV1,
+*pickup truck* → LGV1, *work van* → (LGV1/LGV2, needs splitting), *bus*, *car*,
+*motorcycle*, *bicycle*. `train_classifier` accepts its folder names as they are.
+**Its licence is CC BY-NC-SA 4.0 (non-commercial)**, so it is suitable for research and
+evaluation, not for training a model used in paid survey work. It is also North American
+footage. Your own labelled UK footage is the main training set either way.
 
-For fixed overhead cameras without a suitable model, **Detector → Motion**
-uses background subtraction to find moving vehicles from any angle. It counts
-and gives directions accurately (exact on the overhead test clip), but it
-doesn't classify, so every vehicle is reported as `car` unless a crop
-classifier is configured. Set **Camera view → Overhead** so the box centre is
-used as the ground point.
+### Axle counts (DfT HGV sub-classes)
+
+Counting axles from video is a detection task in its own right. Marcomini & Cunha ("Truck
+Axle Detection with Convolutional Neural Networks", 2022, arXiv:2204.01868) report over
+96 % mAP with YOLO on side views. It needs a camera that sees the side of the lorry; it is the
+next step if you need the full rigid 2/3/4+ and articulated 3–4/5/6+ axle classes.
+
+## Front, rear, In and Out on one line
+
+Draw **one counting line** and leave its direction on **Automatic** (the default). Every
+vehicle is then marked **front** (coming towards the camera) or **rear** (driving away),
+and its crossing is labelled **In** or **Out** (rename them as you like):
+
+- For a fixed roadside camera, a vehicle coming closer **grows** in the picture and **moves
+  down** it; one driving away shrinks and moves up. Box size change is the main cue;
+  vertical motion settles vehicles whose size hardly changes. Boxes cut off by the picture
+  edge are ignored for this.
+- The line decides by **majority** which crossing direction is "towards the camera", over all
+  the vehicles that crossed it. Every crossing is labelled consistently, even a vehicle whose
+  own cue was weak.
+- Tested on 200 simulated vehicles in both directions with camera perspective, 3–20 %
+  box jitter and every 1st–6th frame analysed, including vehicles seen only within ±40 px of
+  the line: every front/rear and In/Out decision was right. All three vehicles in the
+  real dual-carriageway clip were also right.
+- A camera looking **across** the road (side-on) sees vehicles neither grow nor move down.
+  Such crossings are reported as *unclear* instead of guessed. For those cameras choose
+  **By the side of the line crossed to** when naming the line.
+
+## Fixed overhead cameras: the motion detector
+
+For fixed overhead cameras without a suitable model, **Detector → Motion** finds moving
+vehicles by background subtraction. It counts and gives directions accurately (exact on
+the overhead test clip), but it doesn't classify. Every vehicle is reported as a car
+unless a crop classifier is configured. Set **Camera view → Overhead**.
 
 ## Night footage
 
-Detectors trained mostly on daylight photos see a night frame as a few bright headlights and street
-lamps. In our tests, in order of effect:
-
-1. **Sliced detection** (*Detect small / distant vehicles*) gives the biggest gain, because night vehicles
-   are mostly small and distant: +64% vehicles found on the night bridge clip.
+1. **Sliced detection** (*Detect small / distant vehicles*): night vehicles are mostly
+   small and distant. It found +64 % vehicles on a night bridge clip.
 2. **Higher detection resolution** (1280 px) helps for the same reason.
-3. **CLAHE low-light enhancement** helps on dark, unlit roads, but was neutral on a street-lit bridge. It's
-   available as an option and off by default.
-4. **Fine-tuning on night images** is what fixes oncoming cars blinded by their own headlights. Add night
-   clips from your sites (and, e.g., the night split of the BDD100K driving dataset) to the training
-   data described above.
+3. **CLAHE low-light enhancement** helps on dark, unlit roads; it was neutral on a lit bridge.
+4. **Night crops in training**: `train_classifier` adds simulated night versions of
+   your training images. Real night footage from your sites is still the best training data.
 
 ## Proving accuracy: ground-truth clips
 
-`backend/tests/data/videos/` holds short clips with **hand-counted** ground
-truth. `tests/test_real_videos.py` runs every listed configuration on every
-clip and fails if counts per area, line, direction or type drift from the
-truth. To validate a new model, or LGV1/LGV2 accuracy on your own sites:
+`backend/tests/data/videos/` holds short clips with **hand-counted** ground truth;
+`tests/test_real_videos.py` fails if counts per area, line, direction or type drift. To
+validate a model on your own sites, add a 30–120 s clip and its JSON (copy
+`dual_carriageway.json`) listing the vehicles, regions, expected totals and types, then run
+`pytest tests/test_real_videos.py`.
 
-1. Add a 30–120 s clip, e.g. `site_a.mp4`, with a mix of cars, LGV1, LGV2 and
-   HGVs.
-2. Add `site_a.json` (copy `overhead_road.json`) listing each vehicle you
-   counted, the regions, the expected totals and types, and the configuration
-   to test (e.g. `"model": "mhtc-vehicles.pt"`, `"type_tolerance": 1`).
-3. Run `pytest tests/test_real_videos.py`.
-
-The pipeline-stage view (in the UI while an analysis runs, or the "All pipeline
-stages" annotated video) shows where an error comes from. A missing box is a
-**detection** problem. Two IDs for one vehicle is **tracking**. A wrong label
-that the detection panel got right is **classification**. A vehicle counted
-in the wrong lane is an **ROI** or anchor-point problem.
+The pipeline-stage view (live while an analysis runs, or the "All pipeline stages"
+annotated video) shows where an error comes from. A missing box is a **detection** problem,
+two IDs for one vehicle is **tracking**, a wrong label the detection panel got right is
+**classification**, and a vehicle in the wrong road is an **ROI** or anchor-point problem.

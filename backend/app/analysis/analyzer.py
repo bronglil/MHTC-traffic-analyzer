@@ -117,6 +117,8 @@ class ZoneCount:
     frames_in_zone: int
     mean_confidence: float
     facing: str | None = None  # "front" (coming towards the camera) / "rear" (going away)
+    class_confidence: float | None = None  # calibrated vehicle-class confidence (custom classifier)
+    needs_review: bool = False  # below the classifier's review threshold: a person should check the class
 
 
 @dataclass
@@ -129,6 +131,8 @@ class LineCrossing:
     frame: int
     time: float
     facing: str | None = None
+    class_confidence: float | None = None
+    needs_review: bool = False
 
 
 @dataclass
@@ -192,6 +196,8 @@ class _TrackState:
     # Box heights while fully in view (first few, latest few): growing = coming closer.
     heights_first: list[float] = field(default_factory=list)
     heights_recent: deque[float] = field(default_factory=lambda: deque(maxlen=5))
+    class_confidence: float | None = None
+    needs_review: bool = False
 
     @property
     def vehicle_type(self) -> str:
@@ -304,6 +310,8 @@ class TrafficAnalyzer:
                     st = self._tracks[obj.track_id] = _TrackState(obj.track_id)
                 seen.add(st.track_id)
             st.class_votes[obj.vehicle_type] += max(obj.confidence, 1e-3)
+            if obj.class_confidence is not None:  # latest per-vehicle decision of the classifier
+                st.class_confidence, st.needs_review = obj.class_confidence, obj.needs_review
             st.conf_sum += obj.confidence
             st.hits += 1
             st.last_seen_frame = frame_index
@@ -540,12 +548,15 @@ class TrafficAnalyzer:
 
     def _close_edge_exits(self, st: _TrackState) -> None:
         """A track that ended while touching the picture edge drove out of view: for
-        areas it was still inside, that counts as leaving them."""
+        areas it was still inside, that counts as leaving them. This is the vehicle's
+        latest exit even if its box flickered out of the area earlier (a one-frame jitter
+        across the edge of the area must not hide the real crossing)."""
         if not st.at_border or st.last_point is None:
             return
         for visit in st.visits.values():
-            if visit.last_frame == st.last_seen_frame and not visit.left:
+            if visit.last_frame == st.last_seen_frame:
                 visit.left = True
+                visit.after_point, visit.after_frame = st.last_point, st.last_seen_frame
                 start = visit.outside_before or visit.entry_point
                 d = ((st.last_point[0] - start[0]) ** 2 + (st.last_point[1] - start[1]) ** 2) ** 0.5
                 visit.traversal = max(visit.traversal, d)
@@ -569,7 +580,10 @@ class TrafficAnalyzer:
         outside (or at the picture edge) count as reaching the area's outline."""
         polygon = self._zone_by_id[zone_id].polygon
         start = visit.outside_before if visit.entered_from_outside and visit.outside_before else visit.entry_point
-        end = visit.after_point if visit.left and visit.after_point else visit.exit_point
+        # Use the latest exit only if the vehicle has not come back in since (an early
+        # one-frame flicker out of the area is not where its path through it ends).
+        out_now = visit.left and visit.after_point is not None and visit.after_frame >= visit.last_frame
+        end = visit.after_point if out_now else visit.exit_point
         dist = ((end[0] - start[0]) ** 2 + (end[1] - start[1]) ** 2) ** 0.5
         if dist < self._pass_dist[zone_id]:
             return False
@@ -580,7 +594,7 @@ class TrafficAnalyzer:
         span = t1 - t0
         if span <= 0:
             return False
-        missing = (0.0 if visit.entered_from_outside else max(0.0, -t0)) + (0.0 if visit.left else max(0.0, t1 - dist))
+        missing = (0.0 if visit.entered_from_outside else max(0.0, -t0)) + (0.0 if out_now else max(0.0, t1 - dist))
         return missing <= (1 - CROSSING_COVERAGE) * span
 
     def note_motion(self, track_id: int, changed: bool) -> None:
@@ -638,6 +652,8 @@ class TrafficAnalyzer:
                     frames_in_zone=visit.frames,
                     mean_confidence=round(st.mean_confidence, 4),
                     facing=facing_name,
+                    class_confidence=st.class_confidence,
+                    needs_review=st.needs_review,
                 )
             )
         mv = self._movement(st)
@@ -662,6 +678,8 @@ class TrafficAnalyzer:
                     frame=frame,
                     time=t,
                     facing=facing_name,
+                    class_confidence=st.class_confidence,
+                    needs_review=st.needs_review,
                 )
             )
             self._crossing_sides.append(forward)

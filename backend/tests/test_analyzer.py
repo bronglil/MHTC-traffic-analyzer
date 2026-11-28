@@ -456,3 +456,18 @@ def test_side_view_traffic_is_left_unclear_rather_than_guessed():
         a.update(f, f / 25, [TrackedObject(1, 100 + f * 15, 400, 260 + f * 15, 470, 0.9, "car")])
     a.finish()
     assert [(c.facing, c.direction) for c in a.line_crossings] == [(None, "In / Out (unclear)")]
+
+
+def test_early_flicker_out_of_an_area_does_not_hide_the_crossing():
+    """A tracker's box jitters back out of the area for one frame just after entering (a few
+    px, less than a real traversal), then the vehicle drives the whole area and out of view
+    through the picture edge: it crossed (seen with BoT-SORT on the dual-carriageway clip)."""
+    box = ZoneSpec("box", "Box", ((200, 100), (999, 100), (999, 400), (200, 400)))  # runs to the right edge
+    a = TrafficAnalyzer((1000, 500), [box], count_rule="crossing", track_timeout_frames=3)
+    a.update(0, 0, [obj(99, 5, 495)])  # the analysed period started earlier
+    xs = [100, 150, 260, 158] + [260 + 40 * i for i in range(1, 19)]  # in at 260, flicker out at 158, then across
+    for f, x in enumerate(xs, start=5):
+        a.update(f, f / 10, [TrackedObject(1, x - 5, 240, min(999.5, x + 5), 250, 0.9, "car")])
+    for f in range(40, 46):
+        a.update(f, f / 10, [])
+    assert [c.track_id for c in a.zone_counts] == [1]

@@ -18,8 +18,10 @@ from app.vehicles import report_types
 ZONE_COLUMNS = [
     "zone_id", "zone_name", "track_id", "vehicle_type", "direction", "facing",
     "first_time", "last_time", "first_frame", "last_frame", "frames_in_zone", "mean_confidence",
+    "class_confidence", "needs_review",
 ]
-LINE_COLUMNS = ["line_id", "line_name", "track_id", "vehicle_type", "direction", "facing", "time", "frame"]
+LINE_COLUMNS = ["line_id", "line_name", "track_id", "vehicle_type", "direction", "facing", "time", "frame",
+                "class_confidence", "needs_review"]
 MOVEMENT_COLUMNS = ["from_name", "to_name", "track_id", "vehicle_type", "start_time", "end_time",
                     "start_frame", "end_frame"]
 

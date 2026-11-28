@@ -138,6 +138,8 @@ class ZoneCountRecord(Base):
     frames_in_zone: Mapped[int] = mapped_column(Integer)
     mean_confidence: Mapped[float] = mapped_column(Float)
     facing: Mapped[str | None] = mapped_column(String(8), nullable=True)  # front / rear
+    class_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    needs_review: Mapped[bool | None] = mapped_column(nullable=True, default=False)
 
 
 class LineCrossingRecord(Base):
@@ -154,6 +156,8 @@ class LineCrossingRecord(Base):
     frame: Mapped[int] = mapped_column(Integer)
     time: Mapped[float] = mapped_column(Float)
     facing: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    class_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    needs_review: Mapped[bool | None] = mapped_column(nullable=True, default=False)
 
 
 class MovementRecord(Base):
@@ -179,8 +183,10 @@ class MovementRecord(Base):
 ZONE_FIELDS = [
     "zone_id", "zone_name", "track_id", "vehicle_type", "direction", "first_frame",
     "last_frame", "first_time", "last_time", "frames_in_zone", "mean_confidence", "facing",
+    "class_confidence", "needs_review",
 ]
-LINE_FIELDS = ["line_id", "line_name", "track_id", "vehicle_type", "direction", "frame", "time", "facing"]
+LINE_FIELDS = ["line_id", "line_name", "track_id", "vehicle_type", "direction", "frame", "time", "facing",
+               "class_confidence", "needs_review"]
 
 
 def zone_dict(r: ZoneCountRecord) -> dict[str, Any]:

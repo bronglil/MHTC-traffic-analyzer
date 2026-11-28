@@ -146,6 +146,7 @@ export interface Summary {
   frames_processed: number;
   video_duration_seconds: number;
   processing_seconds: number;
+  needs_review?: number;
   processing?: { speed: Speed; frame_stride: number; analysed_fps: number; image_size: number;
     sliced_detection: boolean; tracker: string };
   movements?: { from: string; to: string; total: number; by_type: Record<string, number> }[];
