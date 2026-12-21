@@ -79,6 +79,22 @@
       ],
       "tolerance": 0,
       "note": "Stride 1 only: this clip is 12 fps, so every 2nd frame (6 fps) splits fast-turning cars into two tracks."
+    },
+    {
+      "name": "yolo11n-app-default",
+      "detector": "yolo",
+      "model": "yolo11n.pt",
+      "image_size": 960,
+      "tiles": 2,
+      "trackers": [
+        "bytetrack"
+      ],
+      "strides": [
+        1
+      ],
+      "note": "The app's automatic detector settings: 960 px with the tile scan (Accurate and Balanced speed)",
+      "anchor": "bottom_center",
+      "classification": "size"
     }
   ]
 }

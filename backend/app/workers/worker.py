@@ -34,6 +34,7 @@ from app.models import Analysis, LineCrossingRecord, MovementRecord, Video, Zone
 from app.pipeline.classifier import ClassRefiner, create_refiner
 from app.pipeline.detector import Detector, MotionDetector, YoloDetector
 from app.pipeline.engine import AnalysisCancelled, PipelineConfig, RegionDef, run_pipeline
+from app.pipeline.speed import auto_image_size, auto_sliced
 from app.pipeline.speed import plan as speed_plan
 from app.pipeline.tracker import create_tracker
 from app.reporting.aggregate import summarize
@@ -59,15 +60,6 @@ def resolve_model(name: str) -> str:
         raise ValueError(f"Invalid model name {name!r}: use a file name from the models directory")
     local = get_settings().models_dir / name
     return str(local) if local.exists() else name
-
-
-def auto_image_size(width: int) -> int:
-    """Detector input for a video width: small/distant vehicles vanish when 4K is shrunk to 640 px."""
-    return 1280 if width >= 3000 else 960 if width >= 1800 else 640
-
-
-def auto_sliced(width: int) -> bool:
-    return width >= 1800  # HD/4K: distant vehicles are small
 
 
 def format_eta(seconds: float) -> str:

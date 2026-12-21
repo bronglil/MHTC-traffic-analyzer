@@ -8,8 +8,8 @@ export const VEHICLE_LABELS: Record<string, string> = {
   ogv1: "OGV1",
   ogv2: "OGV2",
   bus: "Bus / Coach",
-  motorcycle: "Motorcycle",
-  bicycle: "Pedal cycle",
+  motorcycle: "Motorcycle (MCL)",
+  bicycle: "Pedal cycle (PCL)",
   truck: "HGV (unsplit)", // analyses made before the OGV1/OGV2 split
 };
 

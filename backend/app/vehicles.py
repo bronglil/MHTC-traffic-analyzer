@@ -51,8 +51,8 @@ VEHICLE_LABELS: dict[str, str] = {
     "ogv1": "OGV1 (rigid HGV, 2-3 axles)",
     "ogv2": "OGV2 (artic / 4+ axle HGV)",
     "bus": "Bus / Coach (PSV)",
-    "motorcycle": "Motorcycle",
-    "bicycle": "Pedal cycle",
+    "motorcycle": "Motorcycle (MCL)",
+    "bicycle": "Pedal cycle (PCL)",
     # analyses made before the OGV1/OGV2 split
     "truck": "HGV (unsplit)",
 }
@@ -101,10 +101,14 @@ CLASS_NAME_ALIASES: dict[str, str] = {
     "motorcycle": "motorcycle",
     "motorbike": "motorcycle",
     "mc": "motorcycle",
+    "mcl": "motorcycle",  # UK survey code
+    "scooter": "motorcycle",
+    "moped": "motorcycle",
     "bicycle": "bicycle",
     "bike": "bicycle",
     "pedalcycle": "bicycle",
     "pc": "bicycle",
+    "pcl": "bicycle",  # UK survey code
     "cycle": "bicycle",
 }
 

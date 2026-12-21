@@ -83,3 +83,18 @@ def plan(speed: str, fps: float, frame_stride: int = 1, image_size: int = 640, s
             and tracker in ("bytetrack", "botsort", "iou")):
         tracker = "timelapse"
     return SpeedPlan(stride, size, sliced and p.allow_sliced, tracker, analysed, matching_buffer(analysed, tracker))
+
+
+def auto_image_size(width: int) -> int:
+    """Detector input for a video width. 960 px for everything below 4K: at 640 px a
+    frame-by-frame audit of real footage (UK motorway, fog, night, a dense junction,
+    cyclists, motorcycles) found 69% of vehicles; at 960 px with tiles 78%, and the
+    first motorcycles. 4K keeps 1280 px so distant vehicles do not vanish."""
+    return 1280 if width >= 3000 else 960
+
+
+def auto_sliced(width: int) -> bool:
+    """Tile scan on for every size: distant vehicles, cyclists and motorcycles are
+    small in SD footage too (the same audit: 1 of 3 vehicles found on a 960x540
+    motorway frame without tiles, 3 of 3 with). The Fast and Fastest speeds turn it off."""
+    return True

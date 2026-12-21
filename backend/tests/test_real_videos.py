@@ -57,13 +57,16 @@ def _detector(cfg):
     from app.pipeline.detector import YoloDetector
 
     name = cfg["model"]
-    if name not in _yolo_cache:
+    # "image_size"/"tiles" as the app's automatic settings choose them (see speed.auto_*)
+    key = (name, cfg.get("image_size", 640), cfg.get("tiles", 1))
+    if key not in _yolo_cache:
         path = next((str(d / name) for d in MODEL_DIRS if (d / name).exists()), name)
         try:
-            _yolo_cache[name] = YoloDetector(path, confidence=min(0.1, cfg.get("confidence", 0.3)))
+            _yolo_cache[key] = YoloDetector(path, confidence=min(0.1, cfg.get("confidence", 0.3)),
+                                            image_size=key[1], tiles=key[2])
         except Exception as exc:  # noqa: BLE001 - e.g. offline and weights not cached
             pytest.skip(f"YOLO weights {name} unavailable: {exc}")
-    return _yolo_cache[name]
+    return _yolo_cache[key]
 
 
 def _assert_close(actual, expected, tol, what):
