@@ -227,7 +227,7 @@ def process(analysis_id: str) -> None:
     processing = {"speed": cfg.get("speed") or "accurate", "frame_stride": speed.frame_stride,
                   "analysed_fps": round(speed.analysed_fps, 2), "image_size": speed.image_size,
                   "sliced_detection": speed.sliced, "tracker": tracker_kind}
-    confidence = float(cfg.get("confidence", 0.3))
+    confidence = float(cfg.get("confidence", 0.25))
     # ByteTrack/BoT-SORT associate low-confidence boxes in a second stage, so
     # the detector threshold is kept low and `confidence` is applied by the tracker.
     det_conf = confidence if tracker_kind == "iou" else min(confidence, 0.1)

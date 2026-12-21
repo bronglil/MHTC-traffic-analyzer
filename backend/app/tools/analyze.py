@@ -151,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--stride", type=int, default=1, help="process every Nth frame")
     p.add_argument("--speed", choices=list(SPEEDS), default="accurate",
                    help="accurate: every frame; balanced ~15, fast ~10, fastest ~6 analysed frames per second")
-    p.add_argument("--confidence", type=float, default=0.3)
+    p.add_argument("--confidence", type=float, default=0.25)
     p.add_argument("--types", default=",".join(ALL_VEHICLE_TYPES), help="comma-separated vehicle types")
     p.add_argument("--count-parked", action="store_true", help="also count vehicles that never move")
     p.add_argument("--annotate", metavar="OUT.mp4", help="write an annotated video")

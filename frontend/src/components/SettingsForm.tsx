@@ -8,7 +8,7 @@ export const DEFAULT_SETTINGS: AnalysisSettings = {
   detector: "yolo",
   tracker: "bytetrack",
   classification: "size",
-  confidence: 0.3,
+  confidence: 0.25,
   frame_stride: 1,
   min_seconds_in_zone: 0.3,
   anchor: "bottom_center",
