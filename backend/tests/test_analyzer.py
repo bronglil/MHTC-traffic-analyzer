@@ -356,6 +356,19 @@ def test_black_and_white_change_keeps_a_moving_vehicle():
     assert [c.track_id for c in a.zone_counts] == [1]
 
 
+def test_crossing_counts_a_car_that_flickers_off_the_edge_then_drives_out_of_view_inside():
+    # The base dips back out of the area for one sample just after entering, then the
+    # car drives on and leaves the picture while still inside the area (it touches the
+    # right edge). That brief dip must not stand in for where the car really left.
+    road = ZoneSpec("road", "Road", ((200, 400), (1000, 400), (1000, 600), (200, 600)))
+    xs = [180, 190, 200, 190] + list(range(200, 1000, 10))
+    a = TrafficAnalyzer((1000, 1000), [road], count_rule="crossing")
+    for f, x in enumerate(xs):
+        a.update(f, f / 30, [obj(1, x, 500)])
+    a.finish()
+    assert [(c.zone_id, c.direction) for c in a.zone_counts] == [("road", "E")]
+
+
 def test_unknown_count_rule_rejected():
     import pytest
 
