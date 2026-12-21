@@ -35,7 +35,7 @@ from app.pipeline.classifier import create_refiner
 from app.pipeline.detector import MotionDetector, YoloDetector
 from app.pipeline.engine import PipelineConfig, RegionDef, run_pipeline
 from app.pipeline.frames import probe
-from app.pipeline.speed import SPEEDS
+from app.pipeline.speed import SPEEDS, auto_image_size, auto_sliced
 from app.pipeline.speed import plan as speed_plan
 from app.pipeline.tracker import create_tracker
 from app.vehicles import ALL_VEHICLE_TYPES, VEHICLE_LABELS
@@ -140,8 +140,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--detector", choices=["yolo", "motion"], default="yolo")
     p.add_argument("--model", default="yolo11n.pt", help="YOLO weights (file or official name)")
     p.add_argument("--imgsz", type=int, default=None, help="detector resolution (default: from video size)")
-    p.add_argument("--sliced", action="store_true",
-                   help="also detect on 2x2 tiles (finds small / distant vehicles, slower)")
+    p.add_argument("--sliced", action=argparse.BooleanOptionalAction, default=None,
+                   help="also detect on 2x2 tiles (finds small / distant vehicles, slower); default: on, as in the app")
     p.add_argument("--low-light", choices=["off", "auto", "on"], default="off",
                    help="CLAHE contrast boost before detection on dark frames")
     p.add_argument("--tracker", choices=["bytetrack", "botsort", "iou", "timelapse"], default="bytetrack")
@@ -171,7 +171,9 @@ def main(argv: list[str] | None = None) -> int:
     regions = build_regions(args, info.width, info.height)
     polygons = [r for r in regions if r.kind == "polygon"]
     whole_frame = args.whole_frame or not polygons
-    imgsz = args.imgsz or (1280 if info.width >= 3000 else 960 if info.width >= 1800 else 640)
+    imgsz = args.imgsz or auto_image_size(info.width)
+    if args.sliced is None:
+        args.sliced = auto_sliced(info.width)
     print(f"{args.video}: {info.width}x{info.height} @ {info.fps:.2f} fps, {info.duration:.1f} s")
     print(f"Detector {args.detector}" + (f" ({args.model}, {imgsz}px)" if args.detector == "yolo" else "")
           + f", tracker {args.tracker}, {args.camera} camera, count rule '{args.count_rule}', "

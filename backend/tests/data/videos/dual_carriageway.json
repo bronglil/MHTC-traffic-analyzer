@@ -183,6 +183,24 @@
         5
       ],
       "note": "'fastest' speed preset: 6 analysed frames per second switches to the time-lapse tracker"
+    },
+    {
+      "name": "yolo11n-app-default",
+      "detector": "yolo",
+      "model": "yolo11n.pt",
+      "image_size": 960,
+      "tiles": 2,
+      "trackers": [
+        "bytetrack"
+      ],
+      "strides": [
+        1,
+        2
+      ],
+      "note": "The app's automatic detector settings: 960 px with the tile scan (Accurate and Balanced speed)",
+      "anchor": "bottom_center",
+      "classification": "size",
+      "count_rule": "crossing"
     }
   ]
 }

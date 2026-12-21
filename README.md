@@ -130,6 +130,19 @@ Uploading hours of footage through the browser is slow. Copy the files into the 
 files are read in place (mounted read-only) and are not copied. Deleting such a video in the app leaves
 the file alone.
 
+## Detection settings (what "Auto" does)
+
+By default every video is analysed at **960 px with the tile scan** (1280 px for 4K). This was chosen by
+auditing real footage frame by frame: 146 vehicles in 12 frames (UK motorway incl. a 180p copy, fog at
+dusk, a motorway at night, heavy rain, a congested time-lapse, a dense junction, cyclists and motorcycles),
+each one checked by eye. At the old SD setting (640 px, no tiles) the detector found 69% of them well
+enough to track and **no motorcycles**; at 960 px with tiles it finds 78%, and 4 of 10 motorcycles. Daytime
+motorway traffic was found 100% with every setting. The hard cases are night glare, dense mixed traffic and
+motorcycles: the larger `yolo11m.pt` model at 1280 px finds 80% (5 of 10 motorcycles, every goods vehicle)
+but is ~10× slower on a CPU. Set it under **Detector model** if you have a GPU. For no vehicle missed on
+your own sites, fine-tune the detector on your footage and add a hand-counted clip as a test (see
+*Make a check permanent*).
+
 ## Processing speed
 
 Almost all the time goes into the detector, once per analysed frame. Pick a preset per run or batch:
@@ -259,8 +272,7 @@ East arms only; the result is *North Road 2*, *East Road 3*, and the West/South 
 
 ### 4. Night, overhead and other footage
 
-- **Night / low light:** keep **Detect small / distant vehicles** ticked (it's on automatically for
-  HD/4K). It runs the detector on the full frame plus four overlapping tiles (sliced inference, *SAHI*,
+- **Night / low light:** keep **Detect small / distant vehicles** ticked (it's on automatically). It runs the detector on the full frame plus four overlapping tiles (sliced inference, *SAHI*,
   Akyon et al. 2022) and merges the results. On the Wikimedia *Traffic on bridge at night* clip it found
   **64% more vehicles** than the best full-frame setting, all real. **Low-light enhancement** (CLAHE
   contrast boost) is available for unlit roads, but it's off by default: on the street-lit bridge it

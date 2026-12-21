@@ -14,6 +14,35 @@ class Detector(Protocol):
     def detect(self, image: np.ndarray) -> list[Detection]: ...
 
 
+def _drop_same_vehicle_boxes(boxes: list[list[float]], confs: list[float], keep: list[int]) -> list[int]:
+    """Two boxes for one vehicle: the detector can return the vehicle itself and a
+    taller box of another class that takes in a post or sign behind it (e.g. "car" 0.48
+    inside "hgv" 0.17). They overlap too little for NMS, and the tracker then starts a
+    second track on the same vehicle, which counts it twice. Such a pair ends on the same
+    ground line and one box lies (almost) wholly inside the other: keep the more
+    confident one. A vehicle in front of another is nearer the camera, so its bottom
+    edge is lower in the picture, and a vehicle beside another is not inside its box:
+    neither is merged."""
+    order = sorted(keep, key=lambda i: -confs[i])
+    kept: list[int] = []
+    for i in order:
+        x1, y1, x2, y2 = boxes[i]
+        dup = False
+        for j in kept:
+            a1, b1, a2, b2 = boxes[j]
+            iw, ih = min(x2, a2) - max(x1, a1), min(y2, b2) - max(y1, b1)
+            if iw <= 0 or ih <= 0:
+                continue
+            small = min((x2 - x1) * (y2 - y1), (a2 - a1) * (b2 - b1))
+            same_ground = abs(y2 - b2) <= 0.1 * min(y2 - y1, b2 - b1)
+            if same_ground and iw * ih >= 0.85 * small:
+                dup = True
+                break
+        if not dup:
+            kept.append(i)
+    return sorted(kept)
+
+
 class YoloDetector:
     """Ultralytics YOLO detector restricted to vehicle classes.
 
@@ -107,6 +136,7 @@ class YoloDetector:
 
             xywh = [[b[0], b[1], b[2] - b[0], b[3] - b[1]] for b in boxes]
             keep = [int(i) for i in np.array(cv2.dnn.NMSBoxes(xywh, confs, 0.0, 0.5)).reshape(-1)]
+        keep = _drop_same_vehicle_boxes(boxes, confs, keep)
         return [
             Detection(float(boxes[i][0]), float(boxes[i][1]), float(boxes[i][2]), float(boxes[i][3]), confs[i],
                       self._class_map[classes[i]])

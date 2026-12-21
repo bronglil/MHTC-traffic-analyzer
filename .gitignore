@@ -11,3 +11,7 @@ frontend/dist/
 # survey footage dropped into the import folder
 /videos/*
 !/videos/README.txt
+# UA-DETRAC dataset (9 GB, research licence): downloaded locally, never committed
+backend/tests/data/ua-detrac/
+# Full-length hard-case downloads (Wikimedia Commons); only trimmed clips are committed
+backend/tests/data/hard_cases/raw/

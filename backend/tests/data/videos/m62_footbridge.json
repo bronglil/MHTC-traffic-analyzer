@@ -178,6 +178,22 @@
         2
       ],
       "note": "Automatic In/Out from front/rear on real UK motorway footage"
+    },
+    {
+      "name": "yolo11n-app-default",
+      "detector": "yolo",
+      "model": "yolo11n.pt",
+      "image_size": 960,
+      "tiles": 2,
+      "trackers": [
+        "bytetrack"
+      ],
+      "strides": [
+        1,
+        2
+      ],
+      "note": "The app's automatic detector settings: 960 px with the tile scan (Accurate and Balanced speed)",
+      "count_rule": "crossing"
     }
   ]
 }

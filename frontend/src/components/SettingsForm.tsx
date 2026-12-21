@@ -180,7 +180,7 @@ export default function SettingsForm({ settings, setSettings, meta, video }: {
           <Field label="Detect small / distant vehicles (tile scan)">
             <select className="input" value={settings.sliced_detection == null ? "auto" : settings.sliced_detection ? "on" : "off"}
               onChange={(e) => set("sliced_detection", e.target.value === "auto" ? null : e.target.value === "on")}>
-              <option value="auto">Auto: on for HD / 4K video</option>
+              <option value="auto">Auto: on (off at Fast / Fastest speed)</option>
               <option value="on">On: also scan 4 overlapping tiles (~2.5× slower)</option>
               <option value="off">Off</option>
             </select>
@@ -199,7 +199,7 @@ export default function SettingsForm({ settings, setSettings, meta, video }: {
           <Field label="Detection resolution">
             <select className="input" value={settings.image_size ?? "auto"}
               onChange={(e) => set("image_size", e.target.value === "auto" ? null : Number(e.target.value) as 640 | 960 | 1280 | 1920)}>
-              <option value="auto">Auto: from the video size</option>
+              <option value="auto">Auto: 960 px, 1280 px for 4K</option>
               <option value={640}>640 px — fastest (SD / near vehicles)</option>
               <option value={960}>960 px — HD video</option>
               <option value={1280}>1280 px — 4K / distant vehicles</option>
