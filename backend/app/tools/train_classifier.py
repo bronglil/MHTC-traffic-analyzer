@@ -105,7 +105,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"warning: no {part} images for {', '.join(empty)} - label more videos of these classes",
                   file=sys.stderr)
 
-    YOLO(args.model).train(data=str(data), epochs=args.epochs, imgsz=args.imgsz, batch=args.batch,
+    # A last batch of one image gives BatchNorm a single value per channel (Ultralytics
+    # refuses that at small image sizes): use a batch one larger instead.
+    batch = args.batch
+    if batch > 0 and sum(1 for _ in (data / "train").rglob("*.jpg")) % batch == 1:
+        batch += 1
+    YOLO(args.model).train(data=str(data), epochs=args.epochs, imgsz=args.imgsz, batch=batch,
                            project=str(args.out.resolve()), name="train", exist_ok=True, seed=args.seed,
                            device=args.device, plots=False, verbose=False)
     best = args.out / "train" / "weights" / "best.pt"

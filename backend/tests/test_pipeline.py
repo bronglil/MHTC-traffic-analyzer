@@ -92,6 +92,29 @@ def test_summary_and_exports(video_file):
     assert wb["Vehicle counts"].max_row == 4
 
 
+def test_export_sheet_gives_in_out_and_front_rear_for_each_line_crossing():
+    """An automatic In/Out line: a vehicle seen from the front is In, from the rear Out.
+    Both the per-direction totals and every crossing event reach the Excel report."""
+    from dataclasses import asdict
+
+    from app.analysis.analyzer import LineCrossing
+
+    crossings = [asdict(c) for c in (
+        LineCrossing("g", "Gate", 1, "car", "In", 10, 0.4, facing="front"),
+        LineCrossing("g", "Gate", 2, "lgv1", "Out", 20, 0.8, facing="rear"),
+        LineCrossing("g", "Gate", 3, "car", "In", 30, 1.2, facing="front"),
+    )]
+    summary = summarize([], crossings, time_bin_seconds=1)
+    assert summary["lines"][0]["by_direction"] == {"In": 2, "Out": 1}
+    wb = load_workbook(io.BytesIO(exporters.to_xlsx({"analysis_id": "x"}, summary, [], crossings)))
+    totals = {(r[0], r[1]): r[2] for r in wb["Line crossings by direction"].iter_rows(min_row=2, values_only=True)}
+    assert totals == {("Gate", "In"): 2, ("Gate", "Out"): 1}
+    events = list(wb["Line crossing events"].iter_rows(values_only=True))
+    head = events[0]
+    got = [(e[head.index("track_id")], e[head.index("direction")], e[head.index("facing")]) for e in events[1:]]
+    assert got == [(1, "In", "front"), (2, "Out", "rear"), (3, "In", "front")]
+
+
 def test_stage_previews_and_pipeline_video(video_file, tmp_path):
     import cv2
 

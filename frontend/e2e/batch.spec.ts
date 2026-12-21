@@ -91,9 +91,10 @@ test("uploads several videos and runs them one by one as a batch with separate r
   await page.getByRole("tab", { name: "Directions" }).click();
   await expect(page.getByRole("heading", { level: 2, name: /North Road/ })).toBeVisible();
   await page.getByRole("tab", { name: "Counted vehicles" }).click();
-  await expect(page.getByText("5 area events")).toBeVisible();
+  const counted = page.getByRole("heading", { level: 2, name: /^Counted vehicles/ });
+  await expect(counted).toHaveText("Counted vehicles · 5");
   await page.getByLabel("Filter by area or line").selectOption({ label: "East Road" });
-  await expect(page.getByText("3 area events")).toBeVisible();
+  await expect(counted).toHaveText("Counted vehicles · 3");
 
   // Batch downloads: one table for all videos, and a zip with each video's report.
   const batchId = (await page.getByRole("link", { name: /Batch \(video 2\)/ }).getAttribute("href"))!.split("/").pop();

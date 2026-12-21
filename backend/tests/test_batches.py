@@ -205,6 +205,20 @@ def test_same_site_line_drawn_once_is_used_for_every_video(client, video_file):
     # the car crosses x = 0.5 in each; with no area drawn the whole-frame total comes too
     assert [i["counts"] for i in done] == [{"Whole Frame": 2, "Gate (line)": 1}] * 3
 
+    # Every report in the export carries the site line, with its direction and front/rear.
+    # This synthetic car is seen side-on (neither front nor rear), so In/Out is unclear.
+    z = zipfile.ZipFile(io.BytesIO(client.get(f"/api/batches/{r.json()['id']}/export?format=zip").content))
+    rows = list(openpyxl.load_workbook(io.BytesIO(z.read("all_videos.xlsx"))).active.iter_rows(values_only=True))
+    gate = [(row[1], row[5], row[-2]) for row in rows[1:] if row[3] == "Gate"]
+    assert gate == [(f"site_{i}.mp4", 1, "In / Out (unclear) 1") for i in range(3)]
+    reports = sorted(n for n in z.namelist() if n.startswith("videos/"))
+    assert len(reports) == 3
+    for name in reports:
+        events = list(openpyxl.load_workbook(io.BytesIO(z.read(name)))["Line crossing events"].iter_rows(values_only=True))
+        head = events[0]
+        assert [(e[head.index("line_name")], e[head.index("direction")], e[head.index("facing")])
+                for e in events[1:]] == [("Gate", "In / Out (unclear)", None)]
+
     # A video that has its own lines keeps them; a site video without lines is refused.
     client.post(f"/api/videos/{ids[2]}/regions", json={"name": "Own", "kind": "line", "points": [[0, 0.5], [1, 0.5]]})
     items = client.post("/api/batches", json={"video_ids": ids, "site_regions_from": ids[0]}).json()["items"]
