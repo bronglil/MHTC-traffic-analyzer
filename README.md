@@ -140,7 +140,7 @@ them well enough to track and **no motorcycles**. The default now (960 px with t
 finds **80%** (117 of 146) and 5 of 10 motorcycles, with one more false box than at 0.3 (3 in the 12
 frames, none of them counted on the test clips). Daytime motorway traffic was found 100% with every
 setting. The hard cases are night glare, dense mixed traffic and motorcycles: the larger `yolo11m.pt`
-model at 1280 px with tiles finds 82% at confidence 0.25 but is ~10× slower on a CPU. Set it under **Detector model** if you have a GPU. For no vehicle missed on
+model at 1280 px with tiles finds 81.5% at confidence 0.25 but is ~10× slower on a CPU. Set it under **Detector model** if you have a GPU. For no vehicle missed on
 your own sites, fine-tune the detector on your footage and add a hand-counted clip as a test (see
 *Make a check permanent*).
 
