@@ -94,7 +94,8 @@
       ],
       "note": "The app's automatic detector settings: 960 px with the tile scan (Accurate and Balanced speed)",
       "anchor": "bottom_center",
-      "classification": "size"
+      "classification": "size",
+      "confidence": 0.25
     }
   ]
 }

@@ -193,7 +193,8 @@
         2
       ],
       "note": "The app's automatic detector settings: 960 px with the tile scan (Accurate and Balanced speed)",
-      "count_rule": "crossing"
+      "count_rule": "crossing",
+      "confidence": 0.25
     }
   ]
 }

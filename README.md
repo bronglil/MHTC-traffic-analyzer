@@ -135,11 +135,12 @@ the file alone.
 By default every video is analysed at **960 px with the tile scan** (1280 px for 4K). This was chosen by
 auditing real footage frame by frame: 146 vehicles in 12 frames (UK motorway incl. a 180p copy, fog at
 dusk, a motorway at night, heavy rain, a congested time-lapse, a dense junction, cyclists and motorcycles),
-each one checked by eye. At the old SD setting (640 px, no tiles) the detector found 69% of them well
-enough to track and **no motorcycles**; at 960 px with tiles it finds 78%, and 4 of 10 motorcycles. Daytime
-motorway traffic was found 100% with every setting. The hard cases are night glare, dense mixed traffic and
-motorcycles: the larger `yolo11m.pt` model at 1280 px finds 80% (5 of 10 motorcycles, every goods vehicle)
-but is ~10× slower on a CPU. Set it under **Detector model** if you have a GPU. For no vehicle missed on
+each one checked by eye. At the old setting (640 px, no tiles, confidence 0.3) the detector found 69% of
+them well enough to track and **no motorcycles**. The default now (960 px with tiles, confidence **0.25**)
+finds **80%** (117 of 146) and 5 of 10 motorcycles, with one more false box than at 0.3 (3 in the 12
+frames, none of them counted on the test clips). Daytime motorway traffic was found 100% with every
+setting. The hard cases are night glare, dense mixed traffic and motorcycles: the larger `yolo11m.pt`
+model at 1280 px with tiles finds 82% at confidence 0.25 but is ~10× slower on a CPU. Set it under **Detector model** if you have a GPU. For no vehicle missed on
 your own sites, fine-tune the detector on your footage and add a hand-counted clip as a test (see
 *Make a check permanent*).
 

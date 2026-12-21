@@ -127,7 +127,7 @@ class AnalysisSettings(BaseModel):
     classification: Literal["size", "detector", "classifier"] = Field(
         "size", description="How car/LGV1/LGV2/truck are decided; see docs/vehicle-classification.md")
     classifier_model: str | None = Field(None, description="YOLO classification model for 'classifier' mode")
-    confidence: float = Field(0.3, ge=0.01, le=0.99)
+    confidence: float = Field(0.25, ge=0.01, le=0.99)
     frame_stride: int = Field(1, ge=1, le=30, description="Process every Nth frame")
     min_seconds_in_zone: float = Field(0.3, ge=0.0, le=60.0)
     anchor: Literal["bottom_center", "center"] = Field(
