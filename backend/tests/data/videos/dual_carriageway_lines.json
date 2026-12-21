@@ -1,0 +1,115 @@
+{
+  "video": "dual_carriageway.mp4",
+  "source": "Supplied by MHTC (uploaded survey-style clip 5765431-hd_1366_586_30fps.mp4), audio removed and re-encoded to H.264",
+  "license": "Provided by the project owner for testing",
+  "description": "Same clip as dual_carriageway.json, counted with lines only: one line across the slip road and one across the left carriageway, nothing drawn on the right carriageway. Each line must count only the vehicles on its own road, In for vehicles coming towards the camera (front visible), Out for vehicles going away (rear visible).",
+  "camera": "oblique",
+  "ground_truth_method": "Lines drawn on frames 0-340 (every 60th frame) and each vehicle's position checked either side of its line: silver car crosses the left line between frames 0 and 60, dark grey car at frame ~180, red car crosses the slip-road line after frame 240.",
+  "vehicles": [
+    {
+      "id": 1,
+      "type": "car",
+      "colour": "silver",
+      "road": "Left carriageway",
+      "heading": "away from the camera (rear, Out)"
+    },
+    {
+      "id": 2,
+      "type": "car",
+      "colour": "dark grey",
+      "road": "Left carriageway",
+      "heading": "away from the camera (rear, Out)"
+    },
+    {
+      "id": 3,
+      "type": "car",
+      "colour": "red",
+      "road": "Slip road",
+      "heading": "towards the camera (front, In)"
+    }
+  ],
+  "regions": [
+    {
+      "id": "slip_line",
+      "name": "Slip road line",
+      "kind": "line",
+      "points": [
+        [
+          0.8,
+          0.29
+        ],
+        [
+          0.8,
+          0.486
+        ]
+      ],
+      "label_forward": "In",
+      "label_backward": "Out",
+      "direction_mode": "auto"
+    },
+    {
+      "id": "left_line",
+      "name": "Left carriageway line",
+      "kind": "line",
+      "points": [
+        [
+          0.23,
+          0.3
+        ],
+        [
+          0.431,
+          0.3
+        ]
+      ],
+      "label_forward": "In",
+      "label_backward": "Out",
+      "direction_mode": "auto"
+    }
+  ],
+  "expected": {
+    "lines": {
+      "Slip road line": {
+        "In": 1,
+        "Out": 0
+      },
+      "Left carriageway line": {
+        "In": 0,
+        "Out": 2
+      }
+    }
+  },
+  "configs": [
+    {
+      "name": "yolo11n-lines",
+      "detector": "yolo",
+      "model": "yolo11n.pt",
+      "count_rule": "crossing",
+      "trackers": [
+        "bytetrack",
+        "botsort"
+      ],
+      "strides": [
+        1,
+        2,
+        3
+      ],
+      "note": "Link road: each one-side line counts only its own road; strides 1-3 are the accurate, balanced and fast presets at 30 fps"
+    },
+    {
+      "name": "yolo11n-app-default",
+      "detector": "yolo",
+      "model": "yolo11n.pt",
+      "image_size": 960,
+      "tiles": 2,
+      "trackers": [
+        "bytetrack"
+      ],
+      "strides": [
+        1,
+        2
+      ],
+      "note": "The app's automatic detector settings: 960 px with the tile scan (Accurate and Balanced speed)",
+      "count_rule": "crossing"
+    }
+  ]
+}
