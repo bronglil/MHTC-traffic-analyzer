@@ -472,12 +472,15 @@ class TrafficAnalyzer:
 
     def _close_edge_exits(self, st: _TrackState) -> None:
         """A track that ended while touching the picture edge drove out of view: for
-        areas it was still inside, that counts as leaving them."""
+        areas it was still inside, that counts as leaving them. This also applies when
+        the base flickered off the area's edge earlier in the visit: the vehicle came
+        back inside, so where it finally drove out of view is its real exit."""
         if not st.at_border or st.last_point is None:
             return
         for visit in st.visits.values():
-            if visit.last_frame == st.last_seen_frame and not visit.left:
+            if visit.last_frame == st.last_seen_frame:
                 visit.left = True
+                visit.after_point, visit.after_frame = st.last_point, st.last_seen_frame + 1
                 start = visit.outside_before or visit.entry_point
                 d = ((st.last_point[0] - start[0]) ** 2 + (st.last_point[1] - start[1]) ** 2) ** 0.5
                 visit.traversal = max(visit.traversal, d)
@@ -501,7 +504,10 @@ class TrafficAnalyzer:
         outside (or at the picture edge) count as reaching the area's outline."""
         polygon = self._zone_by_id[zone_id].polygon
         start = visit.outside_before if visit.entered_from_outside and visit.outside_before else visit.entry_point
-        end = visit.after_point if visit.left and visit.after_point else visit.exit_point
+        # A brief exit followed by more time inside (the base flickering on the area's
+        # edge) is not where the path ends: use the latest position inside instead.
+        ended_outside = visit.left and visit.after_point is not None and visit.after_frame > visit.last_frame
+        end = visit.after_point if ended_outside else visit.exit_point
         dist = ((end[0] - start[0]) ** 2 + (end[1] - start[1]) ** 2) ** 0.5
         if dist < self._pass_dist[zone_id]:
             return False
@@ -512,7 +518,7 @@ class TrafficAnalyzer:
         span = t1 - t0
         if span <= 0:
             return False
-        missing = (0.0 if visit.entered_from_outside else max(0.0, -t0)) + (0.0 if visit.left else max(0.0, t1 - dist))
+        missing = (0.0 if visit.entered_from_outside else max(0.0, -t0)) + (0.0 if ended_outside else max(0.0, t1 - dist))
         return missing <= (1 - CROSSING_COVERAGE) * span
 
     def note_motion(self, track_id: int, changed: bool) -> None:
