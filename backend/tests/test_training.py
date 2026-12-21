@@ -47,6 +47,10 @@ def test_folder_names_map_to_uk_classes():
     assert class_for_folder("Single unit truck", classes) == "ogv1"
     assert class_for_folder("Pickup truck", classes) == "lgv1"
     assert class_for_folder("OGV1", classes) == "ogv1"
+    # UK survey codes for two-wheelers
+    assert class_for_folder("PCL", classes) == "bicycle"
+    assert class_for_folder("MCL", classes) == "motorcycle"
+    assert class_for_folder("Scooter", classes) == "motorcycle"
     # Ambiguous or non-vehicle folders are skipped rather than mislabelled.
     for name in ("Work van", "truck", "Pedestrian", "Background", "_unsorted"):
         assert class_for_folder(name, classes) is None
