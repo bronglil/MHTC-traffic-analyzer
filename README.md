@@ -199,7 +199,6 @@ This runs everything on **your** computer. The containers appear in Docker Deskt
    ```bash
    git clone https://github.com/bronglil/mhtc-traffic-analyzer.git
    cd mhtc-traffic-analyzer
-   git checkout feature/traffic-vision
    docker compose up --build -d
    ```
 
