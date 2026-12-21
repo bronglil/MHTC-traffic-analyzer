@@ -368,7 +368,7 @@ npm run test:e2e            # browser tests (Playwright) against a real API + fr
                             # first time: npx playwright install chromium
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs all of these on every push.
+GitHub Actions (`.github/workflows/ci.yml`) runs all of these when started by hand (Actions → CI → **Run workflow**); pushes and pull requests no longer start it.
 
 Backend:
 

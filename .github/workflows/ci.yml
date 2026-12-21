@@ -1,13 +1,12 @@
 name: CI
 
-# Branch pushes and their pull request used to start two identical runs each, and the
-# queued duplicates left the browser-test job waiting for a runner until it was cancelled.
-# Now: pushes to main, pull requests, feature/* pushes, or a manual run; a newer run of
-# the same branch cancels the older one.
+# Manual only: pushes and pull requests no longer start it. Run it from the Actions tab
+# (CI -> Run workflow). To run it on every push again, add back:
+#   push:
+#     branches: [main, "feature/**"]
+#   pull_request:
+# A newer run of the same branch cancels the older one.
 on:
-  push:
-    branches: [main, "feature/**"]
-  pull_request:
   workflow_dispatch:
 
 concurrency:
