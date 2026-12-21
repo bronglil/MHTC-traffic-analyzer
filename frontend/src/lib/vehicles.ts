@@ -1,25 +1,38 @@
-export const VEHICLE_TYPES = ["car", "lgv1", "lgv2", "truck", "bus", "motorcycle", "bicycle"] as const;
+/** UK survey classes (DfT vehicle definitions; LGV1/LGV2 and OGV1/OGV2 survey splits). */
+export const VEHICLE_TYPES = ["car", "lgv1", "lgv2", "ogv1", "ogv2", "bus", "motorcycle", "bicycle"] as const;
 
 export const VEHICLE_LABELS: Record<string, string> = {
   car: "Car",
   lgv1: "LGV1",
   lgv2: "LGV2",
-  truck: "Truck / HGV",
+  ogv1: "OGV1",
+  ogv2: "OGV2",
   bus: "Bus / Coach",
   motorcycle: "Motorcycle",
-  bicycle: "Bicycle",
+  bicycle: "Pedal cycle",
+  truck: "HGV (unsplit)", // analyses made before the OGV1/OGV2 split
 };
 
 export const VEHICLE_HINTS: Record<string, string> = {
-  lgv1: "Small car-derived vans (e.g. Transit Connect, Caddy, Berlingo)",
-  lgv2: "Large vans up to 3.5 t (e.g. Transit, Sprinter, Crafter, Luton)",
-  truck: "Goods vehicles over 3.5 t",
+  car: "Cars and taxis: nine or fewer seats, incl. SUVs; a car towing a caravan counts once",
+  lgv1: "Small car-derived vans and pickups, up to 3.5 t (e.g. Transit Connect, Caddy, Berlingo)",
+  lgv2: "Larger vans up to 3.5 t (e.g. Transit, Sprinter, Crafter, Luton)",
+  ogv1: "Rigid goods vehicles over 3.5 t with 2 or 3 axles",
+  ogv2: "Rigid goods vehicles with 4+ axles and all articulated lorries",
+  bus: "Buses and coaches (PSV over 3.5 t)",
+  motorcycle: "Motorcycles, scooters and mopeds",
+  bicycle: "Pedal cycles, incl. electric bicycles",
+};
+
+// Fixed colour slot per type: adding OGV2 kept every earlier type's colour (OGV1 = old HGV).
+const COLOR_SLOT: Record<string, number> = {
+  car: 1, lgv1: 2, lgv2: 3, ogv1: 4, truck: 4, bus: 5, motorcycle: 6, bicycle: 7, ogv2: 8,
 };
 
 /** Colour follows the vehicle type (fixed slot), never its rank in a chart. */
 export function vehicleColor(type: string): string {
-  const i = VEHICLE_TYPES.indexOf(type as (typeof VEHICLE_TYPES)[number]);
-  return i >= 0 ? `var(--series-${i + 1})` : "var(--text-muted)";
+  const slot = COLOR_SLOT[type];
+  return slot ? `var(--series-${slot})` : "var(--text-muted)";
 }
 
 export const DIRECTION_ORDER = ["N", "NE", "E", "SE", "S", "SW", "W", "NW", "stationary"];
@@ -37,3 +50,6 @@ export const WHOLE_FRAME_COLOR = "#9ca3af";
 export function regionColor(index: number): string {
   return REGION_COLORS[index % REGION_COLORS.length];
 }
+
+/** Types shown in results: the current classes plus legacy ones that older analyses stored. */
+export const DISPLAY_TYPES: readonly string[] = [...VEHICLE_TYPES, "truck"];

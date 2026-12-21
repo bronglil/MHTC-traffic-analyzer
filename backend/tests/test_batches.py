@@ -186,3 +186,41 @@ def test_copy_areas_from_another_video(client, video_file):
     assert [(x["name"], x["kind"]) for x in copied] == [("North", "polygon"), ("Gate", "line")]
     assert copied[0]["points"] == [[0, 0], [0.5, 0], [0.5, 0.5]]
     assert client.post(f"/api/videos/{dst}/regions/copy", json={"from_video_id": dst}).status_code == 422
+
+
+def test_same_site_line_drawn_once_is_used_for_every_video(client, video_file):
+    """A folder of videos from one site: the line is drawn on the first video only."""
+    ids = [_upload(client, video_file, f"site_{i}.mp4") for i in range(3)]
+    client.post(f"/api/videos/{ids[0]}/regions", json={
+        "name": "Gate", "kind": "line", "points": [[0.5, 0], [0.5, 1]], "direction_mode": "auto",
+        "label_forward": "In", "label_backward": "Out"})
+    r = client.post("/api/batches", json={"video_ids": ids, "site_regions_from": ids[0],
+                                          "settings": {"tracker": "iou", "count_rule": "present"}})
+    assert r.status_code == 201, r.text
+    items = r.json()["items"]
+    assert [i["lines"] for i in items] == [["Gate"]] * 3
+    assert [i["regions_from"] for i in items] == [None, "site_0.mp4", "site_0.mp4"]
+    _run_queue()
+    done = client.get(f"/api/batches/{r.json()['id']}").json()["items"]
+    # the car crosses x = 0.5 in each; with no area drawn the whole-frame total comes too
+    assert [i["counts"] for i in done] == [{"Whole Frame": 2, "Gate (line)": 1}] * 3
+
+    # Every report in the export carries the site line, with its direction and front/rear.
+    # This synthetic car is seen side-on (neither front nor rear), so In/Out is unclear.
+    z = zipfile.ZipFile(io.BytesIO(client.get(f"/api/batches/{r.json()['id']}/export?format=zip").content))
+    rows = list(openpyxl.load_workbook(io.BytesIO(z.read("all_videos.xlsx"))).active.iter_rows(values_only=True))
+    gate = [(row[1], row[5], row[-2]) for row in rows[1:] if row[3] == "Gate"]
+    assert gate == [(f"site_{i}.mp4", 1, "In / Out (unclear) 1") for i in range(3)]
+    reports = sorted(n for n in z.namelist() if n.startswith("videos/"))
+    assert len(reports) == 3
+    for name in reports:
+        events = list(openpyxl.load_workbook(io.BytesIO(z.read(name)))["Line crossing events"].iter_rows(values_only=True))
+        head = events[0]
+        assert [(e[head.index("line_name")], e[head.index("direction")], e[head.index("facing")])
+                for e in events[1:]] == [("Gate", "In / Out (unclear)", None)]
+
+    # A video that has its own lines keeps them; a site video without lines is refused.
+    client.post(f"/api/videos/{ids[2]}/regions", json={"name": "Own", "kind": "line", "points": [[0, 0.5], [1, 0.5]]})
+    items = client.post("/api/batches", json={"video_ids": ids, "site_regions_from": ids[0]}).json()["items"]
+    assert [i["lines"] for i in items] == [["Gate"], ["Gate"], ["Own"]]
+    assert client.post("/api/batches", json={"video_ids": ids, "site_regions_from": ids[1]}).status_code == 422

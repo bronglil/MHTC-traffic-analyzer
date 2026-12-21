@@ -55,7 +55,8 @@ test("uploads several videos and runs them one by one as a batch with separate r
   await page.getByRole("button", { name: "Copy", exact: true }).click();
   await expect(page.getByLabel("Region name")).toHaveCount(2);
 
-  // Select all three and run them as a batch (cam3 has no areas: whole frame).
+  // Select all three and run them as a batch. Same site: cam3 has no roads of its own, so it
+  // uses the ones drawn on cam1 (the default).
   await page.getByRole("link", { name: "Videos", exact: true }).click();
   await expect(page.getByText("2 areas")).toHaveCount(2);
   await page.getByRole("button", { name: /Select all/ }).click();
@@ -78,7 +79,9 @@ test("uploads several videos and runs them one by one as a batch with separate r
     await expect(rows.nth(i)).toContainText("North Road 2");
     await expect(rows.nth(i)).toContainText("East Road 3");
   }
-  await expect(rows.nth(2)).toContainText("Whole Frame 5");
+  await expect(rows.nth(2)).toContainText("North Road 2");
+  await expect(rows.nth(2)).toContainText("East Road 3");
+  await expect(rows.nth(2)).toContainText("lines from cam1.mp4 (same site)");
 
   // Each video has its own report.
   await rows.nth(1).getByRole("link", { name: "Report" }).click();
@@ -88,14 +91,15 @@ test("uploads several videos and runs them one by one as a batch with separate r
   await page.getByRole("tab", { name: "Directions" }).click();
   await expect(page.getByRole("heading", { level: 2, name: /North Road/ })).toBeVisible();
   await page.getByRole("tab", { name: "Counted vehicles" }).click();
-  await expect(page.getByText("5 area events")).toBeVisible();
+  const counted = page.getByRole("heading", { level: 2, name: /^Counted vehicles/ });
+  await expect(counted).toHaveText("Counted vehicles · 5");
   await page.getByLabel("Filter by area or line").selectOption({ label: "East Road" });
-  await expect(page.getByText("3 area events")).toBeVisible();
+  await expect(counted).toHaveText("Counted vehicles · 3");
 
   // Batch downloads: one table for all videos, and a zip with each video's report.
   const batchId = (await page.getByRole("link", { name: /Batch \(video 2\)/ }).getAttribute("href"))!.split("/").pop();
   const zip = await page.request.get(`/api/batches/${batchId}/export?format=zip`);
   expect(zip.ok()).toBeTruthy();
   const csv = await (await page.request.get(`/api/batches/${batchId}/export?format=csv`)).text();
-  expect(csv.trim().split("\n")).toHaveLength(1 + 2 + 2 + 1);
+  expect(csv.trim().split("\n")).toHaveLength(1 + 2 + 2 + 2);
 });

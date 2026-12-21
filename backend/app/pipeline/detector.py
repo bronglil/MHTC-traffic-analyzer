@@ -57,6 +57,10 @@ class YoloDetector:
             imgsz=self.image_size,
             classes=list(self._class_map),
             device=self.device,
+            # One vehicle, one box: generic detectors often give a van or estate car both a
+            # "car" and a "truck" box; per-class suppression would keep both and the tracker
+            # would count it twice. The class is decided later, per track, by voting.
+            agnostic_nms=True,
             verbose=False,
         )
         out = []

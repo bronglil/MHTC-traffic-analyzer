@@ -39,12 +39,17 @@ PRESETS: dict[str, SpeedPreset] = {
 # move too far between frames for that and the time-lapse tracker is used.
 MIN_FPS_FOR_IOU_TRACKERS = 8.0
 # Buffered-IoU matching (see tracker.UltralyticsTracker): boxes grow by this fraction of
-# their size on each side per skipped frame, so fast vehicles still overlap.
+# their size on each side for every 1/30 s between analysed frames beyond the first, so
+# fast vehicles still overlap whether frames were skipped or the video was recorded at a
+# low frame rate (e.g. 10 fps survey cameras).
 BUFFER_PER_SKIPPED_FRAME = 0.15
+REFERENCE_FPS = 30.0
 
 
-def matching_buffer(frame_stride: int, tracker: str) -> float:
-    return BUFFER_PER_SKIPPED_FRAME * (frame_stride - 1) if tracker in ("bytetrack", "botsort") else 0.0
+def matching_buffer(analysed_fps: float, tracker: str) -> float:
+    if tracker not in ("bytetrack", "botsort") or analysed_fps <= 0:
+        return 0.0
+    return round(min(0.6, BUFFER_PER_SKIPPED_FRAME * max(0.0, REFERENCE_FPS / analysed_fps - 1)), 3)
 
 
 @dataclass(frozen=True)
@@ -77,4 +82,4 @@ def plan(speed: str, fps: float, frame_stride: int = 1, image_size: int = 640, s
     if (not timelapse and stride > 1 and analysed < MIN_FPS_FOR_IOU_TRACKERS
             and tracker in ("bytetrack", "botsort", "iou")):
         tracker = "timelapse"
-    return SpeedPlan(stride, size, sliced and p.allow_sliced, tracker, analysed, matching_buffer(stride, tracker))
+    return SpeedPlan(stride, size, sliced and p.allow_sliced, tracker, analysed, matching_buffer(analysed, tracker))

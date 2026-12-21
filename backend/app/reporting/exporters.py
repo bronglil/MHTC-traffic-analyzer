@@ -13,19 +13,23 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.styles import Font
 
-from app.vehicles import ALL_VEHICLE_TYPES
+from app.vehicles import report_types
 
 ZONE_COLUMNS = [
-    "zone_id", "zone_name", "track_id", "vehicle_type", "direction",
+    "zone_id", "zone_name", "track_id", "vehicle_type", "direction", "facing",
     "first_time", "last_time", "first_frame", "last_frame", "frames_in_zone", "mean_confidence",
+    "class_confidence", "needs_review", "plate", "plate_confidence", "plate_colour",
+    "plate_status",
 ]
-LINE_COLUMNS = ["line_id", "line_name", "track_id", "vehicle_type", "direction", "time", "frame"]
+LINE_COLUMNS = ["line_id", "line_name", "track_id", "vehicle_type", "direction", "facing", "time", "frame",
+                "class_confidence", "needs_review", "plate", "plate_confidence", "plate_colour", "plate_status"]
 MOVEMENT_COLUMNS = ["from_name", "to_name", "track_id", "vehicle_type", "start_time", "end_time",
                     "start_frame", "end_frame"]
 
 
 def _summary_tables(summary: Mapping[str, Any]) -> dict[str, tuple[list[str], list[list[Any]]]]:
-    types = ALL_VEHICLE_TYPES
+    types = report_types(*(r["by_type"] for k in ("areas", "lines", "by_time", "movements")
+                           for r in summary.get(k, [])))
     area_rows = [[a["name"], a["total"], *[a["by_type"].get(t, 0) for t in types]] for a in summary["areas"]]
     line_rows = []
     for ln in summary["lines"]:

@@ -120,4 +120,6 @@ def summarize(
         "by_time": [
             plain(r) for r in sorted(time_rows.values(), key=lambda r: (r["source"], r["name"], r["period_start"]))
         ],
+        # Vehicles whose class a calibrated classifier was unsure of (below its review threshold).
+        "needs_review": len({c["track_id"] for c in [*zone_counts, *line_crossings] if c.get("needs_review")}),
     }

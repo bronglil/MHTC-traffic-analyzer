@@ -271,10 +271,14 @@ class TimelapseTracker:
         return out
 
 
-def create_tracker(kind: str, frame_rate: float, confidence: float, buffer: float = 0.0) -> Tracker:
+def create_tracker(kind: str, frame_rate: float, confidence: float, buffer: float | None = None) -> Tracker:
     """``buffer``: box enlargement for matching (ByteTrack / BoT-SORT), see UltralyticsTracker."""
     if kind == "timelapse":
         return TimelapseTracker(confidence=confidence)
     if kind == "iou":
         return IoUTracker(max_age=max(1, round(frame_rate)), confidence=confidence)
+    if buffer is None:  # enlarge boxes for matching when analysed frames are far apart in time
+        from app.pipeline.speed import matching_buffer
+
+        buffer = matching_buffer(frame_rate, kind)
     return UltralyticsTracker(kind, frame_rate, confidence, buffer)

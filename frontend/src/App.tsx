@@ -9,21 +9,27 @@ import BatchesPage from "./pages/BatchesPage";
 export default function App() {
   return (
     <div className="min-h-screen">
-      <header className="border-b border-line bg-surface-1">
+      <header className="border-b-[3px] border-edge bg-accent text-accent-ink">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
-          <Link to="/" className="flex items-center gap-2 font-semibold">
-            <svg viewBox="0 0 24 24" className="h-6 w-6 text-accent" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="6" width="18" height="12" rx="3" />
-              <circle cx="8" cy="12" r="2" />
-              <circle cx="16" cy="12" r="2" />
-            </svg>
+          <Link to="/" className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
+            <span className="grid h-9 w-9 place-items-center rounded-md border-2 border-[#141414] bg-white shadow-[3px_3px_0_0_#141414]">
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="#141414" strokeWidth="2.2" aria-hidden>
+                <rect x="3" y="6" width="18" height="12" rx="3" />
+                <circle cx="8" cy="12" r="2" />
+                <circle cx="16" cy="12" r="2" />
+              </svg>
+            </span>
             Traffic Vision
           </Link>
-          <span className="hidden text-sm text-ink-3 sm:inline">Vehicle detection, tracking &amp; counting</span>
-          <nav className="ml-auto flex gap-1 text-sm">
+          <span className="hidden rounded-full border-2 border-[#141414] bg-white px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider sm:inline">
+            UK vehicle counts
+          </span>
+          <nav className="ml-auto flex gap-2 text-sm">
             {[["/", "Videos"], ["/batches", "Batches"]].map(([to, label]) => (
               <NavLink key={to} to={to} end={to === "/"}
-                className={({ isActive }) => `rounded-md px-2.5 py-1 ${isActive ? "bg-surface font-medium" : "text-ink-2 hover:bg-surface"}`}>
+                className={({ isActive }) => `rounded-md border-2 border-[#141414] px-3 py-1 font-bold transition-transform ${
+                  isActive ? "translate-x-[2px] translate-y-[2px] bg-[#141414] text-[#ffcf33]"
+                    : "bg-white text-[#141414] shadow-[3px_3px_0_0_#141414] hover:-translate-x-px hover:-translate-y-px"}`}>
                 {label}
               </NavLink>
             ))}

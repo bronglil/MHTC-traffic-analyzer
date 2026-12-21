@@ -3,16 +3,24 @@
 
 /* Vehicle-type series colours (reference categorical palette, fixed order),
    region colours and chart chrome. Dark steps are selected, not inverted. */
+/* Neubrutalist theme: warm paper background, ink-black outlines, hard offset shadows,
+   flat bold colour blocks. Vehicle-type series colours keep their fixed order; dark steps
+   are selected, not inverted. */
 :root {
   color-scheme: light;
-  --surface: #f6f6f4;
-  --surface-1: #fcfcfb;
-  --border: #e2e1dc;
-  --text-primary: #0b0b0b;
-  --text-secondary: #52514e;
-  --text-muted: #898781;
-  --grid: #e9e8e4;
-  --accent: #2a78d6;
+  --surface: #fff6e0;      /* page: warm paper */
+  --surface-1: #ffffff;    /* cards, inputs */
+  --surface-2: #ffefc2;    /* tinted blocks (table heads, hovers) */
+  --border: #141414;       /* ink outlines */
+  --hairline: #d9cfb6;     /* light rules inside cards */
+  --text-primary: #141414;
+  --text-secondary: #3d3a33;
+  --text-muted: #6b6559;
+  --grid: #eadfc4;
+  --accent: #ffcf33;       /* primary actions, progress, selection */
+  --accent-ink: #141414;   /* text on accent */
+  --pop: #ff8ad8;          /* secondary highlight */
+  --shadow-color: #141414;
   --series-1: #2a78d6;
   --series-2: #eb6834;
   --series-3: #1baf7a;
@@ -20,50 +28,69 @@
   --series-5: #e87ba4;
   --series-6: #008300;
   --series-7: #4a3aa7;
+  --series-8: #8a5a2b;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --surface: #111110;
-    --surface-1: #1a1a19;
-    --border: #2f2f2c;
-    --text-primary: #ffffff;
-    --text-secondary: #c3c2b7;
-    --text-muted: #8f8e86;
-    --grid: #2a2a28;
-    --accent: #3987e5;
+    --surface: #15130e;
+    --surface-1: #211e17;
+    --surface-2: #2c281e;
+    --border: #f4ecd8;
+    --hairline: #4a4435;
+    --text-primary: #fbf6ea;
+    --text-secondary: #d7cfbd;
+    --text-muted: #a69e8a;
+    --grid: #3a3529;
+    --accent: #ffcf33;
+    --accent-ink: #141414;
+    --pop: #ff8ad8;
+    --shadow-color: #f4ecd8;
     --series-1: #3987e5;
     --series-2: #d95926;
     --series-3: #199e70;
     --series-4: #c98500;
     --series-5: #d55181;
-    --series-6: #008300;
+    --series-6: #19a019;
     --series-7: #9085e9;
+    --series-8: #c08552;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --surface: #111110;
-  --surface-1: #1a1a19;
-  --border: #2f2f2c;
-  --text-primary: #ffffff;
-  --text-secondary: #c3c2b7;
-  --text-muted: #8f8e86;
-  --grid: #2a2a28;
-  --accent: #3987e5;
+  --surface: #15130e;
+  --surface-1: #211e17;
+  --surface-2: #2c281e;
+  --border: #f4ecd8;
+  --hairline: #4a4435;
+  --text-primary: #fbf6ea;
+  --text-secondary: #d7cfbd;
+  --text-muted: #a69e8a;
+  --grid: #3a3529;
+  --accent: #ffcf33;
+  --accent-ink: #141414;
+  --pop: #ff8ad8;
+  --shadow-color: #f4ecd8;
   --series-1: #3987e5;
   --series-2: #d95926;
   --series-3: #199e70;
   --series-4: #c98500;
   --series-5: #d55181;
-  --series-6: #008300;
+  --series-6: #19a019;
   --series-7: #9085e9;
+  --series-8: #c08552;
 }
 
 @theme inline {
-  --color-surface: var(--surface);
+  --color-surface: var(--surface-2);
   --color-surface-1: var(--surface-1);
-  --color-line: var(--border);
+  --color-page: var(--surface);
+  --color-line: var(--hairline);
+  --color-edge: var(--border);
+  --color-pop: var(--pop);
+  --color-accent-ink: var(--accent-ink);
+  --font-sans: "Space Grotesk Variable", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, monospace;
   --color-ink: var(--text-primary);
   --color-ink-2: var(--text-secondary);
   --color-ink-3: var(--text-muted);
@@ -73,24 +100,79 @@
 body {
   background: var(--surface);
   color: var(--text-primary);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01";
+  -webkit-font-smoothing: antialiased;
 }
 
+h1, h2, h3 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+h1 { font-size: 1.75rem; }
+h2 { font-size: 1.125rem; }
+
+/* Numbers: monospace digits that line up in tables and tiles. */
+.tabular-nums {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* ---- neubrutalist building blocks ---------------------------------------- */
 .card {
-  @apply rounded-xl border border-line bg-surface-1;
+  background: var(--surface-1);
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 5px 5px 0 0 var(--shadow-color);
 }
 .btn {
-  @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface-1 px-3 py-1.5 text-sm font-medium text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-sm font-bold text-ink disabled:cursor-not-allowed disabled:opacity-50;
+  background: var(--surface-1);
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 3px 3px 0 0 var(--shadow-color);
+  transition: transform 80ms ease, box-shadow 80ms ease, background-color 80ms ease;
+}
+.btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 0 var(--shadow-color);
+}
+.btn:active:not(:disabled),
+.btn[aria-pressed="true"] {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 0 var(--shadow-color);
+}
+.btn:focus-visible {
+  outline: 3px solid var(--pop);
+  outline-offset: 2px;
 }
 .btn-primary {
-  @apply border-transparent bg-accent text-white hover:opacity-90 hover:bg-accent;
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 .btn-danger {
-  @apply text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40;
+  background: #ffd9d4;
+  color: #8f1206;
 }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-danger { background: #4a1a14; color: #ffc9c0; }
+}
+:root[data-theme="dark"] .btn-danger { background: #4a1a14; color: #ffc9c0; }
 .input {
-  @apply w-full rounded-lg border border-line bg-surface-1 px-2.5 py-1.5 text-sm text-ink outline-none focus:border-accent;
+  @apply w-full px-2.5 py-1.5 text-sm text-ink outline-none;
+  background: var(--surface-1);
+  border: 2px solid var(--border);
+  border-radius: 8px;
+}
+.input:focus {
+  box-shadow: 3px 3px 0 0 var(--accent);
 }
 .label {
-  @apply text-xs font-medium uppercase tracking-wide text-ink-3;
+  @apply text-xs font-bold uppercase tracking-wider text-ink-2;
+}
+/* Native controls in the ink + accent scheme. */
+input[type="checkbox"], input[type="radio"], input[type="range"] {
+  accent-color: var(--border);
 }

@@ -16,8 +16,10 @@ def box(tid, size, y=300, vtype="car", conf=0.9, x=100):
 @pytest.mark.parametrize(
     "name,expected",
     [("car", "car"), ("LGV1", "lgv1"), ("lgv_2", "lgv2"), ("Large Van", "lgv2"), ("small-van", "lgv1"),
-     ("van", "van"), ("HGV", "truck"), ("OGV2", "truck"), ("Coach", "bus"), ("motorbike", "motorcycle"),
-     ("Pedal Cycle", "bicycle"), ("person", None), ("airplane", None)],
+     ("van", "van"), ("HGV", "hgv"), ("truck", "hgv"), ("OGV1", "ogv1"), ("OGV2", "ogv2"), ("Coach", "bus"),
+     ("motorbike", "motorcycle"), ("Pedal Cycle", "bicycle"), ("person", None), ("airplane", None),
+     # MIO-TCD classes -> UK classes (pickups are light vans for the DfT)
+     ("Articulated truck", "ogv2"), ("Single unit truck", "ogv1"), ("Pickup truck", "lgv1"), ("Work van", "van")],
 )
 def test_class_aliases(name, expected):
     assert to_vehicle_type(name) == expected
@@ -45,8 +47,10 @@ def test_perspective_model():
         ("van", 44, 300, "lgv1"),     # ~1.1x a car at this row -> small van
         ("van", 60, 300, "lgv2"),     # 1.5x -> large van
         ("van", 30, 100, "lgv2"),     # same 1.5x ratio further away
-        ("truck", 56, 300, "lgv2"),   # COCO often calls big vans "truck"
-        ("truck", 90, 300, "truck"),  # genuinely large -> HGV
+        ("hgv", 56, 300, "lgv2"),     # COCO often calls big vans "truck"
+        ("hgv", 90, 300, "ogv1"),     # 2.25x a car: rigid lorry
+        ("hgv", 120, 300, "ogv2"),    # 3x a car: articulated lorry
+        ("ogv1", 120, 300, "ogv2"),
         ("car", 42, 300, "car"),
         ("car", 60, 300, "lgv2"),     # far too big to be a car
         ("bus", 30, 300, "bus"),      # non-refinable classes untouched
@@ -72,13 +76,14 @@ def test_track_median_resists_outliers():
     assert types[-1] == "lgv1"
 
 
-def test_passthrough_resolves_unsplit_van():
-    out = PassThroughRefiner("lgv1").refine([box(1, 40, vtype="van"), box(2, 40, vtype="bus")], None)
-    assert [o.vehicle_type for o in out] == ["lgv1", "bus"]
+def test_passthrough_resolves_unsplit_van_and_hgv():
+    out = PassThroughRefiner("lgv1").refine([box(1, 40, vtype="van"), box(2, 40, vtype="bus"),
+                                             box(3, 40, vtype="hgv")], None)
+    assert [o.vehicle_type for o in out] == ["lgv1", "bus", "ogv1"]
 
 
 def test_crop_classifier_votes_per_track():
-    names = ["car", "lgv1", "lgv2", "truck", "background"]
+    names = ["car", "lgv1", "lgv2", "ogv1", "background"]
     calls = []
 
     def predict(crops):

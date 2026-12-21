@@ -42,6 +42,10 @@ class TrackedObject:
     y2: float
     confidence: float
     vehicle_type: str
+    # Set by a calibrated crop classifier: the vehicle's class confidence so far, and
+    # whether it is below the model's review threshold (a person should check it).
+    class_confidence: float | None = None
+    needs_review: bool = False
 
     @property
     def bottom_center(self) -> tuple[float, float]:

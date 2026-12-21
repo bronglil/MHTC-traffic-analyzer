@@ -1,12 +1,22 @@
-fastapi>=0.115
-uvicorn[standard]>=0.30
-python-multipart>=0.0.9
-sqlalchemy>=2.0
-psycopg[binary]>=3.1
-pydantic-settings>=2.3
-numpy>=1.26
-opencv-python-headless>=4.9
-openpyxl>=3.1
-ultralytics>=8.3
-lap>=0.5
-imageio-ffmpeg>=0.5   # static ffmpeg for browser-playable annotated videos (no apt needed)
+# Exact versions: these are the versions every test (incl. the real-video ground truth)
+# passes with. Newer releases have changed results before (an Ultralytics tracker update
+# changed one count), so upgrade deliberately: bump a version, run `pytest`, then commit.
+# PyTorch is installed separately (CPU or CUDA build), pinned in the Dockerfile and CI.
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+python-multipart==0.0.32
+sqlalchemy==2.1.9
+psycopg[binary]==3.3.9
+pydantic==2.13.5
+pydantic-settings==2.16.3
+numpy==2.5.3
+opencv-python-headless==5.1.0.95
+openpyxl==3.1.5
+ultralytics==8.4.220
+lap==0.5.14
+imageio-ffmpeg==0.8.2   # static ffmpeg for browser-playable annotated videos (no apt needed)
+# Number plate reading (ANPR): YOLOv9 plate detector + OCR, ONNX on CPU
+fast-alpr[onnx]==0.4.0
+fast-plate-ocr==1.1.0
+open-image-models==0.6.0
+onnxruntime==1.29.0

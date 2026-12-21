@@ -38,6 +38,7 @@ from app.pipeline.speed import plan as speed_plan
 from app.pipeline.tracker import create_tracker
 from app.reporting.aggregate import summarize
 from app.schemas import MODEL_NAME_RE
+from app.vehicles import upgrade_vehicle_types
 
 log = logging.getLogger("traffic_vision.worker")
 
@@ -139,6 +140,17 @@ def claim_next(db: Session) -> Analysis | None:
     return job
 
 
+def anpr_salt() -> str:
+    """Per-installation secret for hashed plates: the same plate gives the same code on this
+    server (so journeys can be matched), but codes can't be looked up elsewhere."""
+    f = get_settings().data_dir / "anpr_salt.txt"
+    if not f.exists():
+        import secrets
+
+        f.write_text(secrets.token_hex(16))
+    return f.read_text().strip()
+
+
 def find_ffmpeg() -> str | None:
     """System ffmpeg, else the static binary shipped by the imageio-ffmpeg wheel."""
     found = shutil.which("ffmpeg")
@@ -189,7 +201,7 @@ def process(analysis_id: str) -> None:
         annotated_path = settings.output_dir / f"{analysis_id}_annotated.mp4"
 
     pipeline_cfg = PipelineConfig(
-        vehicle_types=cfg["vehicle_types"],
+        vehicle_types=upgrade_vehicle_types(cfg["vehicle_types"]),
         regions=[RegionDef(**r) for r in cfg.get("regions", [])],
         include_whole_frame=cfg.get("include_whole_frame", True),
         frame_stride=cfg.get("frame_stride", 1),
@@ -203,6 +215,9 @@ def process(analysis_id: str) -> None:
         end_seconds=cfg.get("end_seconds"),
         annotated_video_path=str(annotated_path) if annotated_path else None,
         annotated_video_layout=cfg.get("annotated_video_layout", "overlay"),
+        vehicle_photos_dir=str(settings.output_dir / analysis_id / "vehicles") if cfg.get("vehicle_photos", True) else None,
+        anpr=cfg.get("anpr", "off"),
+        anpr_salt=anpr_salt(),
     )
     tracker_kind = cfg.get("tracker", settings.default_tracker)
     timelapse = cfg.get("footage") == "timelapse"
