@@ -104,7 +104,7 @@ export interface AnalysisSettings {
   annotated_video_layout: "overlay" | "pipeline";
   count_stationary?: boolean;
   count_rule?: "crossing" | "entering" | "present";
-  sliced_detection?: boolean | null; // null = on for HD / 4K video
+  sliced_detection?: boolean | null; // null = automatic (on below 4K, off at Fast / Fastest)
   low_light?: "off" | "auto" | "on";
   footage?: "normal" | "timelapse";
   start_seconds?: number;

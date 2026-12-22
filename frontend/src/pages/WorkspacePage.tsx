@@ -48,10 +48,6 @@ export default function WorkspacePage() {
       setSettings((s) => ({
         ...s,
         time_bin_seconds: defaultTimeBin(v.duration_seconds),
-        // Small/distant vehicles vanish when a 4K frame is shrunk to 640 px.
-        image_size: v.width >= 3000 ? 1280 : v.width >= 1800 ? 960 : 640,
-        sliced_detection: v.width >= 1800, // HD/4K: distant vehicles are small
-
       }));
     }).catch(fail);
     api.meta().then(setMeta).catch(() => undefined);

@@ -3,7 +3,10 @@
 Count vehicles in traffic videos. Upload a video, draw a line or an area on the road, and get the
 number of vehicles by type and direction, ready to download as Excel.
 
-![Analysis results](docs/analysis-full-page.png)
+![Counting two lines on a link road](docs/img/link-road-demo.gif)
+
+*Two lines, one per road: the slip road counts **In 1** (coming towards the camera), the left
+carriageway counts **Out 2** (going away). The other carriageway isn't counted.*
 
 ## What it does
 
@@ -44,6 +47,10 @@ To stop it: `docker compose down`. Your videos and results are kept.
 On a dual carriageway, draw one line across the slip road only and one across the left carriageway
 only. The result is **Slip road In 1** and **Left carriageway Out 2**. The other carriageway is
 ignored because nothing is drawn on it.
+
+The results page for this example:
+
+![Analysis results](docs/analysis-full-page.png)
 
 ## Tips
 
