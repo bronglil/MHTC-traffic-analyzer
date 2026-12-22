@@ -26,7 +26,7 @@ from app.analysis.analyzer import LineSpec, TrafficAnalyzer, ZoneSpec
 from app.analysis.geometry import Point, point_in_polygon, regions_intersect
 from app.colors import REGION_COLORS, WHOLE_FRAME_COLOR, hex_to_bgr
 from app.pipeline.types import Detection, TrackedObject
-from app.vehicles import VEHICLE_LABELS
+from app.vehicles import SHORT_LABELS, VEHICLE_LABELS, types_text  # UK codes: Car, LGV1 ... MCL, PCL
 
 
 # Same fixed slot order as the dashboard's categorical palette.
@@ -38,8 +38,6 @@ TYPE_COLORS = {
         "van": "#9b9b9b",
     }.items()
 }
-SHORT_LABELS = {"car": "Car", "lgv1": "LGV1", "lgv2": "LGV2", "ogv1": "OGV1", "ogv2": "OGV2", "truck": "HGV",
-                "hgv": "HGV", "bus": "PSV", "motorcycle": "MC", "bicycle": "PC", "van": "Van"}
 
 STAGES: list[tuple[str, str]] = [
     ("frame", "1. Frame extraction"),
@@ -314,11 +312,13 @@ class StageRenderer:
         by_name = {z.name: i for i, z in enumerate(self.zones)}
         for i, z in enumerate(self.zones):
             b = live.get(z.id, {"total": 0, "by_type": {}})
-            types = " ".join(f"{SHORT_LABELS.get(t, t)} {n}" for t, n in sorted(b["by_type"].items()))
+            types = types_text(b["by_type"], " ")
             rows.append(([zone_color(z, i)], f"{z.name}: {b['total']}" + (f"  ({types})" if types else "")))
         for ln in self.lines:
-            b = live.get(ln.id, {"total": 0, "by_direction": {}})
-            dirs = " ".join(f"{d} {n}" for d, n in sorted(b.get("by_direction", {}).items()))
+            b = live.get(ln.id, {"total": 0, "by_direction_type": {}})
+            # e.g. "Slip road: 3  (In 2: Car 1 LGV1 1 | Out 1: Car 1)"
+            dirs = " | ".join(f"{d} {sum(bt.values())}: {types_text(bt, ' ')}"
+                              for d, bt in sorted(b.get("by_direction_type", {}).items()))
             rows.append(([line_color(ln)], f"{ln.name}: {b['total']}" + (f"  ({dirs})" if dirs else "")))
         moves = sorted(
             (b for k, b in live.items() if k.startswith("mv:")),
@@ -329,8 +329,9 @@ class StageRenderer:
                 i = by_name.get(name)
                 return zone_color(self.zones[i], i) if i is not None else (255, 255, 255)
 
+            types = types_text(b.get("by_type", {}), " ")
             rows.append(([swatch(b.get("from", "")), swatch(b.get("to", ""))],
-                         f"{b.get('from', '')} → {b.get('to', '')}: {b['total']}"))
+                         f"{b.get('from', '')} → {b.get('to', '')}: {b['total']}" + (f"  ({types})" if types else "")))
         if not rows:
             return
         scale, line_h = 0.5, 22

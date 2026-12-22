@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { Analysis } from "../api";
 import { countEntries } from "../counts";
-import { REGION_COLORS, WHOLE_FRAME_COLOR, regionColor, vehicleColor } from "../vehicles";
+import { REGION_COLORS, WHOLE_FRAME_COLOR, regionColor, typesText, vehicleColor } from "../vehicles";
 
 function analysis(over: Partial<Analysis> = {}, cfg: Partial<Analysis["config"]> = {}): Analysis {
   return {
@@ -107,5 +107,20 @@ describe("colours", () => {
     expect(vehicleColor("car")).toBe("var(--series-1)");
     expect(vehicleColor("lgv2")).toBe("var(--series-3)");
     expect(vehicleColor("unknown")).toBe("var(--text-muted)");
+  });
+});
+
+describe("vehicle types in every count", () => {
+  it("names each type with its UK code, in catalogue order", () => {
+    expect(typesText({ motorcycle: 2, car: 3, bicycle: 1, lgv1: 0 })).toBe("Car 3, MCL 2, PCL 1");
+  });
+
+  it("keeps each line direction's type split for the live list and drawer", () => {
+    const a = analysis({
+      live_breakdown: {
+        n: { total: 2, by_type: { car: 1, lgv1: 1 }, by_direction: { In: 2 }, by_direction_type: { In: { car: 1, lgv1: 1 } } },
+      },
+    });
+    expect(countEntries(a).find((e) => e.id === "n")?.by_direction_type).toEqual({ In: { car: 1, lgv1: 1 } });
   });
 });

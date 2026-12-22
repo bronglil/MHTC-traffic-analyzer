@@ -14,6 +14,7 @@ carriageway counts **Out 2** (going away). The other carriageway isn't counted.*
 - Sorts them into UK classes: **Car, LGV1, LGV2, OGV1, OGV2, Bus, Motorcycle (MCL), Pedal cycle (PCL)**.
 - Works out **In / Out** by itself from whether it sees a vehicle's front or rear.
 - Runs **many videos** at once. For videos from the same site, draw the line once.
+- Shows the **vehicle types in every count**: each road, each line and each direction (e.g. *In 3: Car 2, LGV1 1*).
 - Exports to **Excel, CSV or JSON**, plus an optional video with the boxes drawn on it.
 
 ## Start it

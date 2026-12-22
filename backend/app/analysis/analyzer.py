@@ -731,10 +731,12 @@ class TrafficAnalyzer:
         out: dict[str, dict] = {}
 
         def add(key: str, vtype: str, direction: str) -> None:
-            b = out.setdefault(key, {"total": 0, "by_type": defaultdict(int), "by_direction": defaultdict(int)})
+            b = out.setdefault(key, {"total": 0, "by_type": defaultdict(int), "by_direction": defaultdict(int),
+                                     "by_direction_type": defaultdict(lambda: defaultdict(int))})
             b["total"] += 1
             b["by_type"][vtype] += 1
             b["by_direction"][direction] += 1
+            b["by_direction_type"][direction][vtype] += 1
 
         def add_movement(o: str, o_name: str, d: str, d_name: str, vtype: str) -> None:
             key = f"mv:{o}>{d}"
@@ -763,7 +765,9 @@ class TrafficAnalyzer:
             if mv is not None:
                 (o, _), (d, _) = mv
                 add_movement(o.id, o.name, d.id, d.name, vtype)
-        return {k: {**v, "by_type": dict(v["by_type"]), "by_direction": dict(v["by_direction"])}
+        return {k: {**v, "by_type": dict(v["by_type"]), "by_direction": dict(v["by_direction"]),
+                    **({"by_direction_type": {d: dict(t) for d, t in v["by_direction_type"].items()}}
+                       if "by_direction_type" in v else {})}
                 for k, v in out.items()}
 
     def live_counts(self) -> dict[str, int]:

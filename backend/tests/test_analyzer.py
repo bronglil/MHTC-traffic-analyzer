@@ -114,9 +114,11 @@ def test_live_breakdown_includes_active_tracks():
     for f in range(8, 14):  # track 1 expires; track 2 (bus) still active in the left half
         a.update(f, f, [obj(2, 10, 30 + (f - 8) * 8, "bus")])
     live = a.live_breakdown()
-    assert live[WHOLE_FRAME_ZONE_ID] == {"total": 2, "by_type": {"car": 1, "bus": 1}, "by_direction": {"E": 1, "S": 1}}
+    assert live[WHOLE_FRAME_ZONE_ID] == {"total": 2, "by_type": {"car": 1, "bus": 1}, "by_direction": {"E": 1, "S": 1},
+                                         "by_direction_type": {"E": {"car": 1}, "S": {"bus": 1}}}
     assert live["left"]["by_type"] == {"car": 1, "bus": 1}
-    assert live["gate"] == {"total": 1, "by_type": {"car": 1}, "by_direction": {"eastbound": 1}}
+    assert live["gate"] == {"total": 1, "by_type": {"car": 1}, "by_direction": {"eastbound": 1},
+                            "by_direction_type": {"eastbound": {"car": 1}}}
     assert a.live_counts() == {WHOLE_FRAME_ZONE_ID: 2, "left": 2, "gate": 1}
 
 

@@ -329,10 +329,14 @@ function Dashboard({ analysis, summary }: { analysis: Analysis; summary: Summary
               ? Object.fromEntries(Object.entries(src.by_direction_type).map(([d, bt]) => [d, sum(pick(bt))]))
               : src.by_direction;
             const items = DIRECTION_ORDER.filter((d) => byDir[d]).map((d) => ({ label: directionLabel(d), value: byDir[d] }));
+            // Each direction split by vehicle type (older analyses have only the direction totals).
+            const typed = src.by_direction_type
+              ? DIRECTION_ORDER.filter((d) => byDir[d]).map((d) => ({ name: directionLabel(d), by_type: pick(src.by_direction_type![d] ?? {}) }))
+              : null;
             return (
               <section key={a.name} className="card p-4">
                 <h2 className="mb-3 font-bold">{a.name} <span className="font-normal text-ink-3">· {sum(byDir)}</span></h2>
-                {items.length ? <SimpleBars items={items} /> : <p className="text-sm text-ink-3">No vehicles.</p>}
+                {!items.length ? <p className="text-sm text-ink-3">No vehicles.</p> : typed ? <StackedBars rows={typed} /> : <SimpleBars items={items} />}
                 {typeFilter.size > 0 && !src.by_direction_type && (
                   <p className="mt-2 text-xs text-ink-3">This analysis predates per-type directions: showing all types.</p>
                 )}

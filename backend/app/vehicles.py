@@ -118,6 +118,29 @@ def to_vehicle_type(class_name: str) -> str | None:
     return CLASS_NAME_ALIASES.get(key)
 
 
+# Short UK survey codes, for places with little room (video overlay, one-line summaries).
+SHORT_LABELS: dict[str, str] = {
+    "car": "Car", "lgv1": "LGV1", "lgv2": "LGV2", "ogv1": "OGV1", "ogv2": "OGV2", "bus": "PSV",
+    "motorcycle": "MCL", "bicycle": "PCL", "truck": "HGV", "hgv": "HGV", "van": "Van",
+}
+
+
+def types_text(by_type, sep: str = ", ") -> str:
+    """Vehicle types of a count in report order, e.g. "Car 3, LGV1 1, MCL 2"."""
+    order = {t: i for i, t in enumerate(ALL_VEHICLE_TYPES)}
+    items = sorted(((t, n) for t, n in by_type.items() if n), key=lambda kv: (order.get(kv[0], 99), kv[0]))
+    return sep.join(f"{SHORT_LABELS.get(t, t)} {n}" for t, n in items)
+
+
+def direction_types_text(by_direction_type, by_direction=None) -> str:
+    """Directions with their vehicle types, e.g. "In 2 (Car 1, LGV1 1), Out 1 (Car 1)".
+    Falls back to plain direction totals for analyses saved without the per-type split."""
+    if by_direction_type:
+        parts = sorted(by_direction_type.items(), key=lambda kv: -sum(kv[1].values()))
+        return ", ".join(f"{d} {sum(bt.values())} ({types_text(bt)})" for d, bt in parts)
+    return ", ".join(f"{d} {n}" for d, n in sorted((by_direction or {}).items(), key=lambda kv: -kv[1]))
+
+
 def report_types(*by_type_maps) -> list[str]:
     """Columns for a report: the current classes, plus any other type found in the data
     (e.g. ``truck`` in analyses made before the OGV1/OGV2 split)."""

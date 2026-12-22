@@ -38,7 +38,7 @@ from app.pipeline.frames import probe
 from app.pipeline.speed import SPEEDS, auto_image_size, auto_sliced
 from app.pipeline.speed import plan as speed_plan
 from app.pipeline.tracker import create_tracker
-from app.vehicles import ALL_VEHICLE_TYPES, VEHICLE_LABELS
+from app.vehicles import ALL_VEHICLE_TYPES, direction_types_text, types_text
 
 
 def _name_and_numbers(spec: str, flag: str) -> tuple[str, list[float]]:
@@ -71,7 +71,9 @@ def build_regions(args, width: int, height: int) -> list[RegionDef]:
         name, v = _name_and_numbers(spec, "--line")
         if len(v) != 4:
             raise SystemExit(f"--line needs NAME=x1,y1,x2,y2, got {spec!r}")
-        regions.append(RegionDef(f"line{i}", name, "line", [norm(v[0], v[1]), norm(v[2], v[3])]))
+        # Like a line drawn in the app: In / Out worked out from the vehicle's front or rear.
+        regions.append(RegionDef(f"line{i}", name, "line", [norm(v[0], v[1]), norm(v[2], v[3])],
+                                 label_forward="In", label_backward="Out", direction_mode="auto"))
     names = [r.name for r in regions]
     if len(set(n.lower() for n in names)) != len(names):
         raise SystemExit("road/area/line names must be unique")
@@ -105,24 +107,23 @@ def print_report(result, regions: list[RegionDef], whole_frame: bool) -> None:
     by_line: dict[str, list[dict]] = {}
     for lc in result.line_crossings:
         by_line.setdefault(lc["line_name"], []).append(lc)
-    names = (["Whole Frame"] if whole_frame else []) + [r.name for r in regions if r.kind == "polygon"]
-    width = max([len(n) for n in names + [r.name for r in regions]] + [12])
+    def split(rows: list[dict]) -> dict[str, Counter]:
+        out: dict[str, Counter] = {}
+        for x in rows:
+            out.setdefault(x["direction"], Counter())[x["vehicle_type"]] += 1
+        return out
+
+    table = [(n, by_zone.get(n, [])) for n in
+             (["Whole Frame"] if whole_frame else []) + [r.name for r in regions if r.kind == "polygon"]]
+    table += [(f"{r.name} (line)", by_line.get(r.name, [])) for r in regions if r.kind == "line"]
+    width = max([len(n) for n, _ in table] + [12])
     print()
-    print(f"{'Road / area':<{width}}  Total  By type                         Directions")
-    print("-" * (width + 70))
-    for n in names:
-        rows = by_zone.get(n, [])
-        types = Counter(c["vehicle_type"] for c in rows)
-        dirs = Counter(c["direction"] for c in rows)
-        t = ", ".join(f"{VEHICLE_LABELS.get(k, k)} {v}" for k, v in types.most_common()) or "-"
-        d = ", ".join(f"{k} {v}" for k, v in dirs.most_common()) or "-"
+    print(f"{'Road / area':<{width}}  Total  {'By type':<30}  Directions (by type)")
+    print("-" * (width + 80))
+    for n, rows in table:
+        t = types_text(Counter(x["vehicle_type"] for x in rows)) or "-"
+        d = direction_types_text(split(rows)) or "-"
         print(f"{n:<{width}}  {len(rows):>5}  {t:<30}  {d}")
-    for r in regions:
-        if r.kind != "line":
-            continue
-        rows = by_line.get(r.name, [])
-        d = ", ".join(f"{k} {v}" for k, v in Counter(x["direction"] for x in rows).most_common()) or "-"
-        print(f"{r.name + ' (line)':<{width}}  {len(rows):>5}  {'':<30}  {d}")
     print()
 
 

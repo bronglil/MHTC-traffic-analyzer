@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, formatDuration, type StageSnapshot } from "../lib/api";
 import type { CountEntry } from "../lib/counts";
+import { typesText } from "../lib/vehicles";
 
 const DESCRIPTIONS: Record<string, string> = {
   frame: "Decoded video frame",
@@ -59,10 +60,21 @@ export default function PipelineStages({ analysisId, live, legend = [] }: {
           <img src={snap.live_url} alt="Annotated live frame with selected areas" className="w-full rounded-lg bg-black" />
           <ul className="space-y-1.5 text-sm" aria-label="Selected areas">
             {legend.map((e) => (
-              <li key={e.id} className="flex items-center gap-2">
-                <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: e.color }} />
-                <span className="flex-1 truncate" title={e.name}>{e.name}</span>
-                <span className="font-semibold tabular-nums">{e.total}</span>
+              <li key={e.id}>
+                <div className="flex items-center gap-2">
+                  <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: e.color }} />
+                  <span className="flex-1 truncate" title={e.name}>{e.name}</span>
+                  <span className="font-semibold tabular-nums">{e.total}</span>
+                </div>
+                {e.total > 0 && (
+                  <div className="ml-5 text-xs text-ink-3">
+                    {e.kind === "line" && e.by_direction_type
+                      ? Object.entries(e.by_direction_type).map(([d, bt]) => (
+                        <div key={d}>{d}: {typesText(bt)}</div>
+                      ))
+                      : typesText(e.by_type)}
+                  </div>
+                )}
               </li>
             ))}
           </ul>

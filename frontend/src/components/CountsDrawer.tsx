@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Analysis } from "../lib/api";
 import { countEntries } from "../lib/counts";
-import { DIRECTION_ORDER, VEHICLE_LABELS, DISPLAY_TYPES, directionLabel, vehicleColor } from "../lib/vehicles";
+import { DIRECTION_ORDER, VEHICLE_LABELS, DISPLAY_TYPES, directionLabel, typesText, vehicleColor } from "../lib/vehicles";
 
 /**
  * A tab fixed to the right edge of the screen; clicking it slides in a drawer
@@ -89,6 +89,7 @@ export default function CountsDrawer({ analysis }: { analysis: Analysis }) {
                     {dirs.map((d) => (
                       <span key={d} className="rounded bg-surface px-1.5 py-0.5 text-[11px] text-ink-2">
                         {e.kind === "area" ? directionLabel(d) : d} <b className="tabular-nums">{e.by_direction[d]}</b>
+                        {e.by_direction_type?.[d] && <span className="text-ink-3"> · {typesText(e.by_direction_type[d])}</span>}
                       </span>
                     ))}
                   </div>

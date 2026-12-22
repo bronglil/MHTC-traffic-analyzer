@@ -31,10 +31,19 @@ def _summary_tables(summary: Mapping[str, Any]) -> dict[str, tuple[list[str], li
     types = report_types(*(r["by_type"] for k in ("areas", "lines", "by_time", "movements")
                            for r in summary.get(k, [])))
     area_rows = [[a["name"], a["total"], *[a["by_type"].get(t, 0) for t in types]] for a in summary["areas"]]
-    line_rows = []
-    for ln in summary["lines"]:
-        for direction, n in sorted(ln["by_direction"].items()):
-            line_rows.append([ln["name"], direction, n])
+
+
+    def direction_rows(entries) -> list[list[Any]]:
+        """One row per area/line and direction: total, then a column per vehicle type."""
+        rows = []
+        for e in entries:
+            split = e.get("by_direction_type") or {}
+            for direction, n in sorted(e["by_direction"].items()):
+                bt = split.get(direction)
+                rows.append([e["name"], direction, n, *[(bt.get(t, 0) if bt is not None else "") for t in types]])
+        return rows
+
+    line_rows = direction_rows(summary["lines"])
     time_rows = [
         [r["source"], r["name"], r["period"], r["total"], *[r["by_type"].get(t, 0) for t in types]]
         for r in summary["by_time"]
@@ -43,9 +52,8 @@ def _summary_tables(summary: Mapping[str, Any]) -> dict[str, tuple[list[str], li
         "Summary by area": (["area", "total", *types], area_rows),
         "By area & type": (["area", "vehicle_type", "count"],
                            [[r["area"], r["vehicle_type"], r["count"]] for r in summary["by_area_type"]]),
-        "By area & direction": (["area", "direction", "count"],
-                                [[r["area"], r["direction"], r["count"]] for r in summary["by_area_direction"]]),
-        "Line crossings by direction": (["line", "direction", "count"], line_rows),
+        "By area & direction": (["area", "direction", "count", *types], direction_rows(summary["areas"])),
+        "Line crossings by direction": (["line", "direction", "count", *types], line_rows),
         "By time period": (["source", "name", "period", "total", *types], time_rows),
         "Movements (from-to)": (["from", "to", "total", *types],
                                 [[m["from"], m["to"], m["total"], *[m["by_type"].get(t, 0) for t in types]]
