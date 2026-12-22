@@ -138,11 +138,11 @@ class AnalysisSettings(BaseModel):
         "accurate", description="Processing speed preset: accurate analyses every frame; balanced ~15, fast ~10, "
                                 "fastest ~6 frames per second of video (see app/pipeline/speed.py)")
     image_size: Literal[640, 960, 1280, 1920] | None = Field(
-        640, description="Detector input size; larger finds small/distant vehicles in HD/4K video but is slower. "
-                         "None = choose from the video's width")
+        None, description="Detector input size; larger finds small/distant vehicles in HD/4K video but is slower. "
+                          "None (default) = automatic: 960 px, 1280 px for 4K")
     sliced_detection: bool | None = Field(
-        False, description="Also detect on 2x2 overlapping tiles (SAHI): finds small/distant vehicles, ~2.5x slower. "
-                           "None = on for HD/4K video")
+        None, description="Also detect on 2x2 overlapping tiles (SAHI): finds small/distant vehicles, ~2.5x slower. "
+                           "None (default) = automatic: on for every video below 4K, off at Fast / Fastest speed")
     low_light: Literal["off", "auto", "on"] = Field(
         "off", description="CLAHE contrast boost before detection on dark frames (unlit roads)")
     count_stationary: bool = Field(

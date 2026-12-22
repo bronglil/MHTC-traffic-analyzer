@@ -12,7 +12,7 @@ export default function BatchNewPage() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [name, setName] = useState("");
   // Resolution and tile scanning are picked per video from its size.
-  const [settings, setSettings] = useState<AnalysisSettings>({ ...DEFAULT_SETTINGS, image_size: null, sliced_detection: null });
+  const [settings, setSettings] = useState<AnalysisSettings>(DEFAULT_SETTINGS);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // Same site: videos without their own lines/areas use those drawn on this video ("" = off).

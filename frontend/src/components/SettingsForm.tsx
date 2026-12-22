@@ -19,12 +19,12 @@ export const DEFAULT_SETTINGS: AnalysisSettings = {
   annotated_video_layout: "overlay",
   count_stationary: false,
   count_rule: "crossing",
-  sliced_detection: false,
+  sliced_detection: null, // Auto: chosen by the server from the video size
   low_light: "off",
   footage: "normal",
   start_seconds: 0,
   end_seconds: null,
-  image_size: 640,
+  image_size: null, // Auto
   speed: "balanced",
 };
 
