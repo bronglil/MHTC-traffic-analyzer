@@ -29,7 +29,7 @@ from app.db import get_db
 from app.models import Analysis, Batch, line_dict, movement_dict, zone_dict
 from app.reporting import exporters
 from app.schemas import BatchCreate
-from app.vehicles import report_types
+from app.vehicles import direction_types_text, report_types
 
 router = APIRouter(prefix="/api/batches", tags=["batches"])
 
@@ -197,7 +197,7 @@ def _summary_rows(batch: Batch) -> tuple[list[str], list[list[Any]]]:
             rows.append([a.batch_position, a.video.original_name, a.status, "", "", 0 if a.status == "completed" else "",
                          *["" for _ in types], "", round(a.video.duration_seconds, 1)])
         for r, kind in entries:
-            dirs = ", ".join(f"{d} {n}" for d, n in sorted(r.get("by_direction", {}).items(), key=lambda kv: -kv[1]))
+            dirs = direction_types_text(r.get("by_direction_type"), r.get("by_direction"))  # "In 2 (Car 1, LGV1 1), ..."
             rows.append([a.batch_position, a.video.original_name, a.status, r["name"], kind, r["total"],
                          *[r.get("by_type", {}).get(t, 0) for t in types], dirs, round(a.video.duration_seconds, 1)])
     return cols, rows

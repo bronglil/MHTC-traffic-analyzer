@@ -38,7 +38,8 @@ def test_pipeline_counts(video_file, tracker_kind):
         ("gate", "car", "eastbound")
     ]
     assert progress[-1] == 1.0
-    assert breakdowns[-1]["gate"] == {"total": 1, "by_type": {"car": 1}, "by_direction": {"eastbound": 1}}
+    assert breakdowns[-1]["gate"] == {"total": 1, "by_type": {"car": 1}, "by_direction": {"eastbound": 1},
+                                      "by_direction_type": {"eastbound": {"car": 1}}}
     assert breakdowns[-1]["left"]["by_type"] == {"car": 1}
     assert result.frames_processed == 60
 
@@ -107,12 +108,71 @@ def test_export_sheet_gives_in_out_and_front_rear_for_each_line_crossing():
     summary = summarize([], crossings, time_bin_seconds=1)
     assert summary["lines"][0]["by_direction"] == {"In": 2, "Out": 1}
     wb = load_workbook(io.BytesIO(exporters.to_xlsx({"analysis_id": "x"}, summary, [], crossings)))
-    totals = {(r[0], r[1]): r[2] for r in wb["Line crossings by direction"].iter_rows(min_row=2, values_only=True)}
-    assert totals == {("Gate", "In"): 2, ("Gate", "Out"): 1}
+    sheet = list(wb["Line crossings by direction"].iter_rows(values_only=True))
+    head = sheet[0]
+    assert head[:3] == ("line", "direction", "count") and "car" in head and "lgv1" in head
+    totals = {(r[0], r[1]): (r[2], r[head.index("car")], r[head.index("lgv1")]) for r in sheet[1:]}
+    assert totals == {("Gate", "In"): (2, 2, 0), ("Gate", "Out"): (1, 0, 1)}  # each direction split by type
     events = list(wb["Line crossing events"].iter_rows(values_only=True))
     head = events[0]
     got = [(e[head.index("track_id")], e[head.index("direction")], e[head.index("facing")]) for e in events[1:]]
     assert got == [(1, "In", "front"), (2, "Out", "rear"), (3, "In", "front")]
+
+
+def test_area_directions_sheet_is_split_by_vehicle_type():
+    zones = [
+        {"zone_id": "r", "zone_name": "Road", "track_id": i, "vehicle_type": t, "direction": d,
+         "first_time": i, "last_time": i + 1, "first_frame": i, "last_frame": i + 1}
+        for i, (t, d) in enumerate([("car", "N"), ("car", "N"), ("motorcycle", "N"), ("bicycle", "S")])
+    ]
+    summary = summarize(zones, [], time_bin_seconds=60)
+    wb = load_workbook(io.BytesIO(exporters.to_xlsx({"analysis_id": "x"}, summary, zones, [])))
+    sheet = list(wb["By area & direction"].iter_rows(values_only=True))
+    head = sheet[0]
+    rows = {r[1]: (r[2], r[head.index("car")], r[head.index("motorcycle")], r[head.index("bicycle")]) for r in sheet[1:]}
+    assert rows == {"N": (3, 2, 1, 0), "S": (1, 0, 0, 1)}
+
+
+def test_count_text_names_every_vehicle_type():
+    from app.vehicles import direction_types_text, types_text
+
+    assert types_text({"motorcycle": 2, "car": 3, "bicycle": 1, "lgv1": 0}) == "Car 3, MCL 2, PCL 1"
+    assert direction_types_text({"Out": {"car": 1}, "In": {"car": 1, "lgv1": 1}}) == "In 2 (Car 1, LGV1 1), Out 1 (Car 1)"
+    assert direction_types_text(None, {"In": 2}) == "In 2"  # older analyses without the split
+
+
+def test_command_line_table_shows_types_for_lines_too(capsys):
+    from types import SimpleNamespace
+
+    from app.tools.analyze import print_report
+
+    line = RegionDef("l0", "Slip road", "line", [[0.8, 0.2], [0.8, 0.5]], "In", "Out", direction_mode="auto")
+    result = SimpleNamespace(zone_counts=[], line_crossings=[
+        {"line_name": "Slip road", "vehicle_type": "car", "direction": "In"},
+        {"line_name": "Slip road", "vehicle_type": "motorcycle", "direction": "In"},
+        {"line_name": "Slip road", "vehicle_type": "car", "direction": "Out"},
+    ])
+    print_report(result, [line], whole_frame=False)
+    row = next(r for r in capsys.readouterr().out.splitlines() if r.startswith("Slip road (line)"))
+    assert "Car 2, MCL 1" in row and "In 2 (Car 1, MCL 1), Out 1 (Car 1)" in row
+
+
+def test_video_overlay_lists_types_for_each_line_direction(monkeypatch):
+    import numpy as np
+
+    import app.pipeline.annotate as ann
+    from app.analysis.analyzer import LineSpec, TrafficAnalyzer
+    from tests.test_analyzer import obj
+
+    line = LineSpec("gate", "Gate", (50, 0), (50, 100), "Out", "In")
+    analyzer = TrafficAnalyzer((100, 100), [], [line])
+    for f in range(8):  # an LGV1 crosses the gate
+        analyzer.update(f, f, [obj(1, 20 + f * 8, 50, "lgv1")])
+    texts = []
+    real = ann.cv2.putText
+    monkeypatch.setattr(ann.cv2, "putText", lambda img, text, *a, **k: (texts.append(text), real(img, text, *a, **k))[1])
+    ann.StageRenderer([], [line])._counts_panel(np.zeros((100, 400, 3), np.uint8), analyzer)
+    assert any(t.startswith("Gate: 1") and "LGV1 1" in t for t in texts), texts
 
 
 def test_stage_previews_and_pipeline_video(video_file, tmp_path):

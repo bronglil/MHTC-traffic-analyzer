@@ -67,7 +67,7 @@ export function StackedBars({ rows }: { rows: { name: string; by_type: Record<st
   const max = Math.max(1, ...rows.map((r) => Object.values(r.by_type).reduce((a, b) => a + b, 0)));
   return (
     <div className="space-y-3">
-      {types.length > 1 && <Legend types={types} />}
+      {types.length > 0 && <Legend types={types} />}
       <div className="space-y-2">
         {rows.map((r) => {
           const total = types.reduce((s, t) => s + (r.by_type[t] ?? 0), 0);
@@ -154,7 +154,7 @@ export function TimeColumns({ rows }: { rows: { period: string; period_start: nu
   const labelEvery = Math.max(1, Math.ceil(rows.length / 8));
   return (
     <div className="space-y-3">
-      {types.length > 1 && <Legend types={types} />}
+      {types.length > 0 && <Legend types={types} />}
       <div className="flex gap-2">
         <div className="relative w-8 text-right text-[11px] text-ink-3" style={{ height: H }}>
           {ticks.map((t) => (

@@ -210,7 +210,7 @@ def test_same_site_line_drawn_once_is_used_for_every_video(client, video_file):
     z = zipfile.ZipFile(io.BytesIO(client.get(f"/api/batches/{r.json()['id']}/export?format=zip").content))
     rows = list(openpyxl.load_workbook(io.BytesIO(z.read("all_videos.xlsx"))).active.iter_rows(values_only=True))
     gate = [(row[1], row[5], row[-2]) for row in rows[1:] if row[3] == "Gate"]
-    assert gate == [(f"site_{i}.mp4", 1, "In / Out (unclear) 1") for i in range(3)]
+    assert gate == [(f"site_{i}.mp4", 1, "In / Out (unclear) 1 (Car 1)") for i in range(3)]  # direction + its types
     reports = sorted(n for n in z.namelist() if n.startswith("videos/"))
     assert len(reports) == 3
     for name in reports:

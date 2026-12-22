@@ -359,10 +359,10 @@ docker compose run --rm -v "$PWD/videos:/videos" api python -m app.tools.analyze
 This prints a table like:
 
 ```
-Road / area        Total  By type                         Directions
-Left carriageway       2  Car 2                           N 2
+Road / area        Total  By type                         Directions (by type)
+Left carriageway       2  Car 2                           N 2 (Car 2)
 Right carriageway      0  -                               -
-Slip road              1  Car 1                           SE 1
+Slip road              1  Car 1                           SE 1 (Car 1)
 ```
 
 Options: `--count crossing|entering|present` (default `crossing`), `--speed accurate|balanced|fast|fastest`,

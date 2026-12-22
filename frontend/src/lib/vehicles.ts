@@ -13,6 +13,22 @@ export const VEHICLE_LABELS: Record<string, string> = {
   truck: "HGV (unsplit)", // analyses made before the OGV1/OGV2 split
 };
 
+/** Short UK survey codes for tight spaces (same as the video overlay and backend SHORT_LABELS). */
+export const SHORT_LABELS: Record<string, string> = {
+  car: "Car", lgv1: "LGV1", lgv2: "LGV2", ogv1: "OGV1", ogv2: "OGV2", bus: "PSV", motorcycle: "MCL", bicycle: "PCL",
+  truck: "HGV",
+};
+
+/** A count's vehicle types in catalogue order, e.g. "Car 3, LGV1 1, MCL 2". */
+export function typesText(byType: Record<string, number>): string {
+  const order = [...VEHICLE_TYPES, "truck"] as string[];
+  return Object.entries(byType)
+    .filter(([, n]) => n > 0)
+    .sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99))
+    .map(([t, n]) => `${SHORT_LABELS[t] ?? t} ${n}`)
+    .join(", ");
+}
+
 export const VEHICLE_HINTS: Record<string, string> = {
   car: "Cars and taxis: nine or fewer seats, incl. SUVs; a car towing a caravan counts once",
   lgv1: "Small car-derived vans and pickups, up to 3.5 t (e.g. Transit Connect, Caddy, Berlingo)",

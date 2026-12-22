@@ -158,6 +158,7 @@ export interface LiveEntry {
   total: number;
   by_type: Record<string, number>;
   by_direction: Record<string, number>;
+  by_direction_type?: Record<string, Record<string, number>>; // vehicle types in each direction
 }
 
 export interface Analysis {
