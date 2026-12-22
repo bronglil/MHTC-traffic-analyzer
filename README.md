@@ -290,6 +290,39 @@ East arms only; the result is *North Road 2*, *East Road 3*, and the West/South 
   about 36; ByteTrack alone finds 4.
 - **Formats:** MP4/MOV (H.264, H.265), WebM (VP8/VP9), Ogg (`.ogv`), MKV, AVI and more.
 
+### 5. Link road: count one side only with a line (In/Out from front or rear)
+
+Same clip as example 1 (`dual_carriageway.mp4`), counted with lines instead of boxes. Each line counts
+only the traffic on its own road; nothing is drawn on the right carriageway, so it isn't counted.
+
+1. Upload the video and choose **Draw counting line**.
+2. Click across the **slip road only**, from the railing down to its kerb (about one fifth in from the
+   right edge). Name it *Slip road line*.
+3. Draw a second line across the **left carriageway only**, about a third of the way down the picture.
+   Name it *Left carriageway line*.
+4. Leave both lines on **Automatic**, then **Run analysis**.
+5. Result: **Slip road line In 1** (the red car, front visible, coming towards the camera) and
+   **Left carriageway line Out 2** (two cars, rear visible, going away). The right carriageway is not
+   counted.
+6. In the Excel export, the **Line crossing events** sheet has a row for each vehicle with its
+   `line_name`, `vehicle_type`, `direction` (In / Out) and `facing` (front / rear); **Line crossings by
+   direction** gives the totals.
+
+This is a permanent test (`backend/tests/data/videos/dual_carriageway_lines.json`), checked with both
+trackers and when analysing every frame, every 2nd and every 3rd.
+
+### 6. A folder of videos from one site: draw the line once
+
+For ten videos from the same camera position:
+
+1. Upload all ten on the **Videos** page.
+2. Open **only the first video** and draw the counting line (or roads) as in example 5.
+3. Tick all ten, click **▶ Run N selected** and leave the lines on **Same site** (chosen
+   automatically). Every video without lines of its own uses the first video's lines, scaled to its
+   resolution.
+4. Download **Every report (ZIP)**. `all_videos.xlsx` has a row for each video and line with its total and
+   In / Out split, and each video's own report has its **Line crossing events** with In/Out and front/rear.
+
 ## Checking results yourself
 
 Do this whenever you want to verify a count, e.g. with a new camera site:
